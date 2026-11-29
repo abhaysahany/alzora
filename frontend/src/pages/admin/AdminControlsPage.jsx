@@ -94,7 +94,13 @@ export function AdminControlsPage() {
       setChampionMonthEpoch(String(globalStats.currentMonthEpoch))
     }
     if (globalStats?.currentWeeklyEpoch !== undefined) {
-      setWeeklyEpochInput(String(globalStats.currentWeeklyEpoch))
+      const curEpoch = Number(globalStats.currentWeeklyEpoch)
+      setWeeklyEpochInput((prev) => {
+        if (prev === '0' || prev === String(curEpoch)) {
+          return curEpoch > 0 ? String(curEpoch - 1) : '0'
+        }
+        return prev
+      })
     }
   }, [globalStats?.currentMonthEpoch, globalStats?.currentWeeklyEpoch])
 
@@ -130,6 +136,16 @@ export function AdminControlsPage() {
     args: [BigInt(weeklyEpochInput || 0)],
     query: { refetchInterval: 10_000 },
   })
+
+  // Read the specific pool balance for the selected weekly epoch input
+  const { data: rawSelectedWeekBalance, refetch: refetchSelectedWeekBalance } = useReadContract({
+    address: contractAddresses.TETHER_STREAM,
+    abi: ELZORA_MAIN_ABI,
+    functionName: 'weeklyPoolBalance',
+    args: [BigInt(weeklyEpochInput || 0)],
+    query: { refetchInterval: 10_000 },
+  })
+  const selectedWeekBalance = rawSelectedWeekBalance ? formatUnits(rawSelectedWeekBalance, tokenDecimals) : '0.00'
 
   const champCount = Number(rawChampCount || 0n)
   const champRecord = rawChampRecord
@@ -396,19 +412,19 @@ export function AdminControlsPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontSize: '0.72rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-              Week #1 Closing (Tonight IST)
+              Week #{currentWeeklyEpoch} Closes (Saturday Midnight)
             </div>
             <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f43f5e' }}>
-              Saturday, 21 Nov 2026, 11:59:59 PM IST
+              {new Date((1794076200 + (Number(currentWeeklyEpoch || 0) + 1) * 604800 - 1) * 1000).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })} IST
             </div>
           </div>
           <div style={{ width: 1, height: 32, background: 'rgba(255,255,255,0.1)' }} />
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontSize: '0.72rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-              Week #2 Starts (Sunday IST)
+              Week #{Number(currentWeeklyEpoch || 0) + 1} Starts (Sunday)
             </div>
             <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#00ff88' }}>
-              Sunday, 22 Nov 2026, 00:00:00 AM IST
+              {new Date((1794076200 + (Number(currentWeeklyEpoch || 0) + 1) * 604800) * 1000).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })} IST
             </div>
           </div>
         </div>
@@ -646,22 +662,28 @@ export function AdminControlsPage() {
 
             <div style={{ background: 'rgba(0,0,0,0.3)', padding: 14, borderRadius: 14, border: '1px solid rgba(244, 63, 94, 0.15)', marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>Current Week Pool</div>
-                <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#f43f5e' }}>
-                  ${globalStats?.weeklyPoolBalance || '0.00'} USDT
+                <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>
+                  {Number(weeklyEpochInput) < Number(currentWeeklyEpoch) ? `Concluded Week #${weeklyEpochInput} Pool to Distribute` : `Current Active Week #${currentWeeklyEpoch} Pool`}
+                </div>
+                <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#f43f5e' }}>
+                  ${Number(weeklyEpochInput) < Number(currentWeeklyEpoch)
+                    ? (weeklyRecord?.isSnapshotCreated ? weeklyRecord.totalPool : selectedWeekBalance)
+                    : (globalStats?.weeklyPoolBalance || selectedWeekBalance || '0.00')} USDT
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>Current Weekly Epoch</div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff' }}>
-                  Week #{currentWeeklyEpoch}
+                <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>
+                  {Number(weeklyEpochInput) < Number(currentWeeklyEpoch) ? 'Epoch Status' : 'Current Epoch'}
+                </div>
+                <div style={{ fontSize: '1.05rem', fontWeight: 800, color: Number(weeklyEpochInput) < Number(currentWeeklyEpoch) ? '#00ff88' : '#fff' }}>
+                  {Number(weeklyEpochInput) < Number(currentWeeklyEpoch) ? `Week #${weeklyEpochInput} Concluded ✅` : `Week #${currentWeeklyEpoch} (Live)`}
                 </div>
               </div>
             </div>
 
             {/* QUALIFIED WEEKLY MEMBERS METRICS BOX */}
             <div style={{ background: 'rgba(244, 63, 94, 0.08)', padding: 14, borderRadius: 14, border: '1px solid rgba(244, 63, 94, 0.25)', marginBottom: 20 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: weeklyRecord?.isSnapshotCreated ? 10 : 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Award size={18} color="#f43f5e" />
                   <span style={{ fontSize: '0.82rem', color: '#fff', fontWeight: 700 }}>Week #{weeklyEpochInput} Qualifiers</span>
@@ -686,24 +708,74 @@ export function AdminControlsPage() {
                 </div>
               </div>
 
+              <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 10, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: '0.78rem' }}>
+                <div>
+                  <span style={{ color: 'var(--muted)' }}>Total Pool to Distribute:</span>
+                  <div style={{ color: '#fbbf24', fontWeight: 800, fontSize: '0.92rem' }}>
+                    ${weeklyRecord?.isSnapshotCreated ? weeklyRecord.totalPool : selectedWeekBalance} USDT
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <span style={{ color: 'var(--muted)' }}>
+                    {weeklyRecord?.isSnapshotCreated ? 'Reward Per Qualifier:' : 'Estimated Share:'}
+                  </span>
+                  <div style={{ color: '#00ff88', fontWeight: 800, fontSize: '0.92rem' }}>
+                    ${weeklyRecord?.isSnapshotCreated
+                      ? weeklyRecord.rewardPerQualifier
+                      : (weeklyCount > 0 && Number(selectedWeekBalance) > 0 ? (Number(selectedWeekBalance) / weeklyCount).toFixed(2) : '0.00')} USDT
+                  </div>
+                </div>
+              </div>
+
               {weeklyRecord?.isSnapshotCreated && (
-                <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 10, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: '0.78rem' }}>
-                  <div>
-                    <span style={{ color: 'var(--muted)' }}>Reward Per Qualifier:</span>
-                    <div style={{ color: '#00ff88', fontWeight: 800, fontSize: '0.92rem' }}>${weeklyRecord.rewardPerQualifier} USDT</div>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <span style={{ color: 'var(--muted)' }}>Distribution Progress:</span>
-                    <div style={{ color: weeklyRecord.isFullyDistributed ? '#00ff88' : '#f43f5e', fontWeight: 800, fontSize: '0.92rem' }}>
-                      {weeklyRecord.distributedMembersCount} / {weeklyRecord.totalQualifiers} Paid {weeklyRecord.isFullyDistributed ? '✅' : '⏳'}
-                    </div>
-                  </div>
+                <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px dashed rgba(255,255,255,0.08)', textAlign: 'right', fontSize: '0.78rem' }}>
+                  <span style={{ color: 'var(--muted)' }}>Distribution Progress: </span>
+                  <span style={{ color: weeklyRecord.isFullyDistributed ? '#00ff88' : '#f43f5e', fontWeight: 800 }}>
+                    {weeklyRecord.distributedMembersCount} / {weeklyRecord.totalQualifiers} Paid {weeklyRecord.isFullyDistributed ? '✅' : '⏳'}
+                  </span>
                 </div>
               )}
             </div>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {/* Quick Epoch Selector Pills */}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {Number(currentWeeklyEpoch) > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setWeeklyEpochInput(String(Number(currentWeeklyEpoch) - 1))}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 8,
+                    fontSize: '0.75rem',
+                    fontWeight: 800,
+                    background: Number(weeklyEpochInput) === Number(currentWeeklyEpoch) - 1 ? 'rgba(0, 255, 136, 0.2)' : 'rgba(255,255,255,0.05)',
+                    border: `1px solid ${Number(weeklyEpochInput) === Number(currentWeeklyEpoch) - 1 ? '#00ff88' : 'rgba(255,255,255,0.1)'}`,
+                    color: Number(weeklyEpochInput) === Number(currentWeeklyEpoch) - 1 ? '#00ff88' : 'var(--muted)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  ⭐ Concluded Week #{Number(currentWeeklyEpoch) - 1} (Ready to Distribute)
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setWeeklyEpochInput(String(currentWeeklyEpoch))}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 8,
+                  fontSize: '0.75rem',
+                  fontWeight: 800,
+                  background: Number(weeklyEpochInput) === Number(currentWeeklyEpoch) ? 'rgba(244, 63, 94, 0.2)' : 'rgba(255,255,255,0.05)',
+                  border: `1px solid ${Number(weeklyEpochInput) === Number(currentWeeklyEpoch) ? '#f43f5e' : 'rgba(255,255,255,0.1)'}`,
+                  color: Number(weeklyEpochInput) === Number(currentWeeklyEpoch) ? '#f43f5e' : 'var(--muted)',
+                  cursor: 'pointer',
+                }}
+              >
+                Active Week #{currentWeeklyEpoch} (Accumulating)
+              </button>
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--muted)', marginBottom: 6, fontWeight: 700 }}>
@@ -776,7 +848,7 @@ export function AdminControlsPage() {
                     setIsProcessingWeeklySnapshot(true)
                     showToast(`Creating snapshot for Week Epoch ${weeklyEpochInput}...`)
                     await createWeeklyPoolSnapshot(weeklyEpochInput)
-                    await Promise.all([refetchWeeklyCount(), refetchWeeklyRecord(), loadHistoryLedger()])
+                    await Promise.all([refetchWeeklyCount(), refetchWeeklyRecord(), refetchSelectedWeekBalance(), loadHistoryLedger()])
                     showToast(`✅ Weekly Pool snapshot created! Qualifiers: ${weeklyCount}`)
                   } catch (err) {
                     showToast(formatErrorMessage(err, 'Unable to create Weekly snapshot.'))
@@ -810,7 +882,7 @@ export function AdminControlsPage() {
                     setIsProcessingWeeklyBatch(true)
                     showToast(`Distributing batch of ${weeklyBatchSize} to Week #${weeklyEpochInput} qualifiers...`)
                     await distributeWeeklyBatch(weeklyEpochInput, weeklyBatchSize)
-                    await Promise.all([refetchWeeklyCount(), refetchWeeklyRecord(), loadHistoryLedger()])
+                    await Promise.all([refetchWeeklyCount(), refetchWeeklyRecord(), refetchSelectedWeekBalance(), loadHistoryLedger()])
                     showToast('🎉 Weekly batch distributed to qualifiers on-chain!')
                   } catch (err) {
                     showToast(formatErrorMessage(err, 'Unable to distribute Weekly batch.'))
