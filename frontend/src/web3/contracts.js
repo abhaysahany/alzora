@@ -1,15 +1,15 @@
 export const CHAIN_CONTRACTS = {
-  // BSC Mainnet (Chain ID 56)
+  // BSC Mainnet (Chain ID 56) — Never allow generic/testnet VITE_* vars to override mainnet contracts
   56: {
-    USDT: import.meta.env.VITE_USDT_CONTRACT_ADDRESS || '0x55d398326f99059fF775485246999027B3197955',
-    ELZORA: import.meta.env.VITE_ELZORA_ADDRESS || '0xAA449d6f4Dad92C1F2D08f7115f9d32B2647Cd2C',
-    TETHER_STREAM: import.meta.env.VITE_ELZORA_ADDRESS || '0xAA449d6f4Dad92C1F2D08f7115f9d32B2647Cd2C',
-    XMLM: import.meta.env.VITE_ELZORA_ADDRESS || '0xAA449d6f4Dad92C1F2D08f7115f9d32B2647Cd2C',
-    AVX: import.meta.env.VITE_USDT_CONTRACT_ADDRESS || '0x55d398326f99059fF775485246999027B3197955',
-    GATEWAY: import.meta.env.VITE_ELZORA_GATEWAY_ADDRESS || '0x002cB5BbD07163DEf13c41bFaE034866E5d23b5B',
-    TREASURY: import.meta.env.VITE_TREASURY_WALLET || '0x067c2aa4C1576388F835C160E79Db88ebE02Ee92',
-    ROOT_ID: import.meta.env.VITE_ROOT_ID || '0xE60746348b128D3D99546d78E646946599a0311e',
-    OWNER_ADDRESS: import.meta.env.VITE_OWNER_ADDRESS || '0x1AD6f582C38C0Ee6036b4EBCd9Af2Be3376D3DE5',
+    USDT: import.meta.env.VITE_MAINNET_USDT_ADDRESS || '0x55d398326f99059fF775485246999027B3197955',
+    ELZORA: import.meta.env.VITE_MAINNET_ELZORA_ADDRESS || '0xAA449d6f4Dad92C1F2D08f7115f9d32B2647Cd2C',
+    TETHER_STREAM: import.meta.env.VITE_MAINNET_ELZORA_ADDRESS || '0xAA449d6f4Dad92C1F2D08f7115f9d32B2647Cd2C',
+    XMLM: import.meta.env.VITE_MAINNET_ELZORA_ADDRESS || '0xAA449d6f4Dad92C1F2D08f7115f9d32B2647Cd2C',
+    AVX: import.meta.env.VITE_MAINNET_USDT_ADDRESS || '0x55d398326f99059fF775485246999027B3197955',
+    GATEWAY: import.meta.env.VITE_MAINNET_GATEWAY_ADDRESS || '0x002cB5BbD07163DEf13c41bFaE034866E5d23b5B',
+    TREASURY: import.meta.env.VITE_MAINNET_TREASURY_WALLET || '0x067c2aa4C1576388F835C160E79Db88ebE02Ee92',
+    ROOT_ID: import.meta.env.VITE_MAINNET_ROOT_ID || '0xE60746348b128D3D99546d78E646946599a0311e',
+    OWNER_ADDRESS: import.meta.env.VITE_MAINNET_OWNER_ADDRESS || '0x1AD6f582C38C0Ee6036b4EBCd9Af2Be3376D3DE5',
   },
   // BSC Testnet (Chain ID 97)
   97: {
@@ -41,12 +41,11 @@ export function getContractAddresses(chainId) {
 }
 
 export function getTokenDecimals(chainId) {
-  if (import.meta.env.VITE_USDT_DECIMALS) {
-    return Number(import.meta.env.VITE_USDT_DECIMALS)
-  }
   const num = Number(chainId)
-  if (num === 56) return 18 // BSC Mainnet Binance-Peg USDT has 18 decimals
-  return 6 // BSC Testnet mock USDT has 6 decimals
+  if (num === 97) {
+    return import.meta.env.VITE_TESTNET_USDT_DECIMALS ? Number(import.meta.env.VITE_TESTNET_USDT_DECIMALS) : 6
+  }
+  return import.meta.env.VITE_MAINNET_USDT_DECIMALS ? Number(import.meta.env.VITE_MAINNET_USDT_DECIMALS) : 18
 }
 
 export const CONTRACT_ADDRESSES = CHAIN_CONTRACTS[56]
@@ -2319,6 +2318,19 @@ export const ELZORA_GATEWAY_ABI = [
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "binaryReserveBalance",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "address",
@@ -3783,6 +3795,19 @@ export const ELZORA_MAIN_ABI = [
       }
     ],
     "name": "distributeChampionBatch",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "monthEpoch",
+        "type": "uint256"
+      }
+    ],
+    "name": "distributeChampionPoolNow",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
@@ -5379,6 +5404,19 @@ export const ELZORA_MAIN_ABI = [
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "binaryReserveBalance",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "address",
@@ -5411,6 +5449,144 @@ export const ELZORA_MAIN_ABI = [
       }
     ],
     "name": "setPendingIncomeDeduction",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "memberId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "address",
+        "name": "newWallet",
+        "type": "address"
+      }
+    ],
+    "name": "changeUserWalletByMemberId",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "name": "walletMigratedTo",
+    "outputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "wallet",
+        "type": "address"
+      }
+    ],
+    "name": "resolveLatestWallet",
+    "outputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "memberId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "oldWallet",
+        "type": "address"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "newWallet",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "timestamp",
+        "type": "uint256"
+      }
+    ],
+    "name": "UserWalletChanged",
+    "type": "event"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "name": "globalClubPoolHead",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "rankIndex",
+        "type": "uint256"
+      }
+    ],
+    "name": "getGlobalClubPoolNodes",
+    "outputs": [
+      {
+        "internalType": "address[]",
+        "name": "",
+        "type": "address[]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address[]",
+        "name": "orderedUsers",
+        "type": "address[]"
+      }
+    ],
+    "name": "syncGlobalClubPoolState",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"

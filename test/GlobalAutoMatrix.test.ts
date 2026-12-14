@@ -11,7 +11,10 @@ describe("Global 2xN Auto-Matrix (Model C) & Bottom-to-Top Affiliate Income", fu
     // Deploy 18-decimal Test USDT (same as BSC-USD on BSC Mainnet)
     const mockUSDT = (await ethers.deployContract("TestToken")) as any;
 
-    const impl = await ethers.deployContract("ElzoraMain");
+    const migLib = await ethers.deployContract("ElzoraWalletMigrationLib");
+    const impl = await ethers.deployContract("ElzoraMain", [], {
+      libraries: { ElzoraWalletMigrationLib: await migLib.getAddress() },
+    });
     const initData = impl.interface.encodeFunctionData("initialize", [
       deployer.address,
       await mockUSDT.getAddress(),
@@ -63,7 +66,10 @@ describe("Global 2xN Auto-Matrix (Model C) & Bottom-to-Top Affiliate Income", fu
       const initial15 = [root.address, ...users.slice(0, 14).map((u) => u.address)];
 
       // Deploy implementation
-      const impl = await ethers.deployContract("ElzoraMain");
+      const migLib = await ethers.deployContract("ElzoraWalletMigrationLib");
+      const impl = await ethers.deployContract("ElzoraMain", [], {
+        libraries: { ElzoraWalletMigrationLib: await migLib.getAddress() },
+      });
       expect(await impl.getAddress()).to.properAddress;
     });
 

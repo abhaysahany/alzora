@@ -47,14 +47,14 @@ export function FaqPage() {
       category: 'PAYOUTS',
       question: 'Why is there no withdrawal button in the ELZORA member panel?',
       answer:
-        'In traditional platforms, members must request manual withdrawals which admins can delay or block. ELZORA is 100% non-custodial: every commission (Direct 20%, 20-Level Affiliate 14%, Club Matrix 24%, Binary Matching 20%, and Single Leg $25 cycles) is automatically and instantly transferred directly into your personal connected BSC wallet via SafeERC20. There is no central wallet holding your earned funds.',
+        'In traditional platforms, members must request manual withdrawals which admins can delay or block. ELZORA is 100% non-custodial: every commission (Direct 20%, 20-Level Affiliate 14%, Club Matrix 24%, Binary Matching 26%, and Single Leg $25 cycles) is automatically and instantly transferred directly into your personal connected BSC wallet via SafeERC20. There is no central wallet holding your earned funds.',
     },
     {
       id: 4,
       category: 'BINARY',
       question: 'What are the qualification conditions for Binary Matching Income?',
       answer:
-        'To qualify for 1:1 Binary Matching Income, an account must sponsor at least 1 active member on their Left direct leg and 1 active member on their Right direct leg. Once this condition is satisfied, the system matches 1 Left volume with 1 Right volume at the rate of $2.00 USDT per matched pair.',
+        'To qualify for 1:1 Binary Matching Income, an account must sponsor at least 1 active member on their Left direct leg and 1 active member on their Right direct leg. Once this condition is satisfied, the system matches 1 Left volume with 1 Right volume at the rate of $4.00 USDT per matched pair (up to 25 pairs/day = $100/day cap).',
     },
     {
       id: 5,
@@ -80,9 +80,9 @@ export function FaqPage() {
     {
       id: 8,
       category: 'ROYALTY',
-      question: 'What is the Champion Club Royalty and Weekly Performance Pool?',
+      question: 'How does the Weekly Performance Pool work?',
       answer:
-        'The Champion Club accumulates 6% of the entire protocol turnover every month and distributes it as a lifetime royalty dividend in batches among qualified leaders who have sponsored 30 direct active referrals. The Weekly Performance Pool takes 6% weekly protocol turnover and distributes it every Sunday to active top sponsors of the week.',
+        'The Weekly Performance Pool accumulates 6% ($3.00 per registration) of protocol turnover each week (Sunday to Saturday) and distributes it equally every Sunday among members who sponsor at least 3 direct active referrals within that week. Missed or unused pool funds route into the Binary Reserve.',
     },
     {
       id: 9,

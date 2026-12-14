@@ -74,7 +74,7 @@ export function HistoryPage() {
     historyData.push({
       id: 'matching-income',
       type: 'INCOME',
-      title: 'Binary Matching Pool ($2/pair)',
+      title: 'Binary Matching Pool ($4/pair)',
       amount: `+$${Number(incomeBreakdown.matchingIncome).toFixed(2)} USDT`,
       status: 'On-Chain Allocated',
       date: `${(profile?.leftTeamCount || 0) + (profile?.rightTeamCount || 0)} binary tree members`,

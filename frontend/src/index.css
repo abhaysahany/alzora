@@ -3741,3 +3741,26 @@
       .elzora-card-clicked {
         animation: elzoraCardClickPulse 0.52s ease-out;
       }
+
+      /* Always-visible sleek horizontal/vertical scrollbar for all Genealogy Trees */
+      .elzora-tree-scroll {
+        scrollbar-width: auto;
+        scrollbar-color: rgba(139, 92, 246, 0.75) rgba(15, 23, 42, 0.75);
+      }
+      .elzora-tree-scroll::-webkit-scrollbar {
+        height: 11px;
+        width: 10px;
+      }
+      .elzora-tree-scroll::-webkit-scrollbar-track {
+        background: rgba(15, 23, 42, 0.85);
+        border-radius: 999px;
+        border: 1px solid rgba(139, 92, 246, 0.25);
+      }
+      .elzora-tree-scroll::-webkit-scrollbar-thumb {
+        background: linear-gradient(90deg, #7c3aed, #06b6d4);
+        border-radius: 999px;
+        border: 2px solid rgba(15, 23, 42, 0.9);
+      }
+      .elzora-tree-scroll::-webkit-scrollbar-thumb:hover {
+        background: linear-gradient(90deg, #a855f7, #38bdf8);
+      }

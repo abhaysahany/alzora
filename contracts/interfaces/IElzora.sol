@@ -270,5 +270,8 @@ interface IElzora {
     event BacklogAffiliateIncomeIssued(address indexed user, uint256 amount);
     event BinaryVolumeAdjusted(address indexed user, uint256 leftCarry, uint256 rightCarry, uint256 leftTeam, uint256 rightTeam);
     event BinaryTreePointersUpdated(address indexed user, address parent, address leftChild, address rightChild, BinaryPosition position);
+    event BinaryReserveFunded(uint256 amount, uint256 newBalance);
+    event MissedIncomeReservedToBinary(address indexed intendedUser, uint256 amount, uint8 category, bytes32 reason, uint256 newReserveBalance);
+    event UserWalletChanged(uint256 indexed memberId, address indexed oldWallet, address indexed newWallet, uint256 timestamp);
 }
 

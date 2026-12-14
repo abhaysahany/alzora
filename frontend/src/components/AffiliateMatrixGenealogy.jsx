@@ -33,7 +33,7 @@ import {
   ArrowRight,
   TrendingUp,
 } from 'lucide-react'
-import { TreeZoomControls } from './TreeZoomControls'
+import { TreePanZoomViewport, TreeZoomControls } from './TreeZoomControls'
 
 const CLUB_RANKS = [
   'Member',
@@ -868,11 +868,9 @@ export function AffiliateMatrixGenealogy({
             background: 'radial-gradient(ellipse at top, rgba(26, 16, 60, 0.6) 0%, rgba(6, 8, 20, 0.95) 100%)',
             border: '1px solid rgba(139, 92, 246, 0.35)',
             borderRadius: 20,
-            padding: '30px 20px',
+            padding: '20px',
             boxShadow: '0 12px 36px rgba(0,0,0,0.5)',
             minHeight: 560,
-            overflowX: 'auto',
-            overflowY: 'auto',
             position: 'relative',
           }}
         >
@@ -882,20 +880,16 @@ export function AffiliateMatrixGenealogy({
               <div>Loading Affiliate Auto-Matrix...</div>
             </div>
           ) : (
-            <div
-              style={{
-                transform: `scale(${zoom})`,
-                transformOrigin: 'top center',
-                transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                minWidth: 'max-content',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                paddingBottom: 40,
-              }}
+            <TreePanZoomViewport
+              zoom={zoom}
+              setZoom={setZoom}
+              min={0.3}
+              max={1.6}
+              step={0.1}
+              contentKey={`aff-matrix-${focusId}-${visibleDepth}`}
             >
               {renderTreeLevel(0, focusId)}
-            </div>
+            </TreePanZoomViewport>
           )}
         </div>
       )}

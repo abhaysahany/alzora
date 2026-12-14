@@ -11,6 +11,8 @@ import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/U
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 import {IElzora} from "./interfaces/IElzora.sol";
+import {ElzoraWalletMigrationLib} from "./libraries/ElzoraWalletMigrationLib.sol";
+import {ElzoraGlobalClubLib} from "./libraries/ElzoraGlobalClubLib.sol";
 
 /**
  * @title ElzoraMain
@@ -36,14 +38,14 @@ contract ElzoraMain is
     uint256 public constant DIRECT_INCOME_USD = 10;     // 20% = $10
     uint256 public constant AFFILIATE_INCOME_USD = 7;   // 14% = $7
     uint256 public constant CLUB_INCOME_USD = 12;       // 24% = $12
-    uint256 public constant MATCHING_INCOME_USD = 10;   // 20% = $10 ($2/pair)
-    uint256 public constant CHAMPION_POOL_USD = 3;      // 6%  = $3
+    uint256 public constant MATCHING_INCOME_USD = 13;   // 26% = $13 ($10 + $3 redirected from closed Champion Pool)
+    uint256 public constant CHAMPION_POOL_USD = 0;      // 0%  = $0 (Champion Pool discontinued)
     uint256 public constant WEEKLY_POOL_USD = 3;        // 6%  = $3
     uint256 public constant LIFETIME_POOL_USD = 5;      // 10% = $5
-    // Total = 10 + 7 + 12 + 10 + 3 + 3 + 5 = $50 (100%)
+    // Total = 10 + 7 + 12 + 13 + 0 + 3 + 5 = $50 (100%)
 
-    uint256 public constant PAIR_RATE_USD = 2; // $2 per matched binary pair
-    uint256 public constant MAX_DAILY_PAIRS = 50; // Daily cap: 50 pairs = $100/day
+    uint256 public constant PAIR_RATE_USD = 4; // $4 per matched binary pair
+    uint256 public constant MAX_DAILY_PAIRS = 25; // Daily cap: 25 pairs = $100/day
     uint256 public constant CHAMPION_DIRECTS_REQUIRED = 30; // 30 directs required for Champion Pool (mainnet)
     uint256 public constant WEEKLY_DIRECTS_REQUIRED = 3;   // 3 directs weekly required for Weekly Performance Pool
     uint256 public constant MAX_UPLINE_LEVELS = 20;
@@ -147,6 +149,16 @@ contract ElzoraMain is
     // Provision for Overpaid Deductions (deducted from future earnings)
     mapping(address => uint256) public pendingIncomeDeduction;
 
+    // Dedicated In-Contract Binary Reserve (funded by $13/reg allocation + all missed income)
+    uint256 public binaryReserveBalance;
+
+    // Audit trail for admin wallet migrations (oldWallet => newWallet)
+    mapping(address => address) public walletMigratedTo;
+
+    // 8 Separate Global Club Pool Trees (Top-to-Bottom, Left-to-Right per Rank 0..7)
+    mapping(uint256 => address[]) private _globalClubPoolNodes;
+    uint256[8] public globalClubPoolHead;
+
     // --- Modifiers ---
     modifier onlyAuthorized() {
         if (msg.sender != owner() && msg.sender != gatewayContract && !isAuthorizedGateway[msg.sender]) {
@@ -207,13 +219,12 @@ contract ElzoraMain is
 
         // Initialize First 3 IDs exemption for root
         isExemptFromDirects[root] = true;
-        isChampionMember[root] = true;
-        championMembers.push(root);
 
         // Initialize Global 2xN Auto-Matrix with root as ID 1
         globalMatrixUsers.push(address(0));
         globalMatrixUsers.push(root);
         userGlobalMatrixId[root] = 1;
+        globalClubPoolNodesPushRoot(root);
 
         emit UserRegistered(root, address(0), address(0), BinaryPosition.None, block.timestamp);
     }
@@ -330,26 +341,16 @@ contract ElzoraMain is
             isWeeklyQualifier[currWeek][sponsor] = true;
         }
 
-        // Check Champion Club Qualification (30 directs)
-        if (_users[sponsor].directCount >= CHAMPION_DIRECTS_REQUIRED && !isChampionMember[sponsor]) {
-            isChampionMember[sponsor] = true;
-            championMembers.push(sponsor);
-        }
-
         // Check First 3 IDs auto-exemption (ID #2 & ID #3)
         if (totalUsers <= 3) {
             isExemptFromDirects[user] = true;
-            if (!isChampionMember[user]) {
-                isChampionMember[user] = true;
-                championMembers.push(user);
-            }
         }
 
         // Update Binary Tree Placement Hierarchy (Cumulative Counts & Carry Volumes)
         _propagateBinaryPlacement(binaryParent, binaryPos);
 
-        // Process Personal Team Club Progression for personal binary parent (strictly personal team)
-        _notifyTeamClubProgression(binaryParent, 0);
+        // Process 8 Separate Global Club Pool Trees (Starter -> Leader -> ... -> Legend)
+        _processGlobalClubEntry(user);
 
         // Check and award Lifetime Milestones for sponsor (in case new direct qualifies sponsor)
         _checkAndAwardLifetimeMilestones(sponsor);
@@ -427,12 +428,10 @@ contract ElzoraMain is
         // 3. Club Income: 24% = $12 (Handled via cascading club matrix progression)
         // Kept in contract balance backing rank upgrade liabilities
 
-        // 4. Matching Income Reserve: 20% = $10 (Handled via binary pair matching)
-        // Backs $2/pair matching payouts
-
-        // 5. Champion Club Pool: 6% = $3 per registration
-        uint256 champAmount = CHAMPION_POOL_USD * tokenUnit;
-        championPoolBalance += champAmount;
+        // 4 & 5. Binary Matching Reserve: 26% = $13 ($10 base + $3 redirected from closed Champion Pool)
+        uint256 matchingReserveAmount = MATCHING_INCOME_USD * tokenUnit;
+        binaryReserveBalance += matchingReserveAmount;
+        emit BinaryReserveFunded(matchingReserveAmount, binaryReserveBalance);
 
         // 6. Weekly Reward Pool: 6% = $3
         uint256 weekAmount = WEEKLY_POOL_USD * tokenUnit;
@@ -453,15 +452,15 @@ contract ElzoraMain is
             uint256 levelAmount = (lvl <= 10) ? (40 * tokenUnit) / 100 : (30 * tokenUnit) / 100;
 
             if (ancestorId == 0) {
-                // If upline doesn't exist in global matrix (above Root ID 1), send to Treasury
-                _sendMissedToTreasury(address(0), levelAmount, 2, REASON_NO_UPLINE);
+                // If upline doesn't exist in global matrix (above Root ID 1), keep in Binary Reserve
+                _reserveMissedForBinary(address(0), levelAmount, 2, REASON_NO_UPLINE);
             } else {
                 address ancestorAddr = globalMatrixUsers[ancestorId];
                 if (_users[ancestorAddr].isRegistered) {
                     _creditIncome(ancestorAddr, levelAmount, 2);
                     emit AffiliateIncomePaid(ancestorAddr, user, lvl, levelAmount);
                 } else {
-                    _sendMissedToTreasury(ancestorAddr, levelAmount, 2, REASON_UPLINE_INACTIVE);
+                    _reserveMissedForBinary(ancestorAddr, levelAmount, 2, REASON_UPLINE_INACTIVE);
                 }
                 ancestorId = ancestorId / 2;
             }
@@ -498,83 +497,85 @@ contract ElzoraMain is
             bool isQualified = isExemptFromDirects[user] || (u.leftDirectCount >= 1 && u.rightDirectCount >= 1);
 
             if (isQualified) {
+                if (binaryReserveBalance >= matchAmount) {
+                    binaryReserveBalance -= matchAmount;
+                } else {
+                    binaryReserveBalance = 0;
+                }
                 _creditIncome(user, matchAmount, 3);
                 emit MatchingIncomePaid(user, matchablePairs, matchAmount, u.leftCarryVolume, u.rightCarryVolume);
             } else {
-                // Missed Income goes directly to Treasury Wallet
-                _sendMissedToTreasury(user, matchAmount, 3, REASON_MISSING_DIRECTS);
+                // Missed Matching Income stays in contract Binary Reserve
+                _reserveMissedForBinary(user, matchAmount, 3, REASON_MISSING_DIRECTS);
             }
         }
     }
 
-    // --- Personal Team Club Rank Progression ---
+    // --- Global 8-Rank Club Pool Progression ---
 
-    function _notifyTeamClubProgression(address upline, uint256 rankIndex) internal {
-        if (upline == address(0) || rankIndex >= 8) return;
+    function globalClubPoolNodesPushRoot(address root) internal {
+        _globalClubPoolNodes[0].push(root);
+    }
 
-        // Check if user has already completed this rank
-        if (userRankCompleted[upline][rankIndex]) return;
+    function _processGlobalClubEntry(address entrant) internal {
+        (address[8] memory winners, uint256[8] memory rankIndices, uint256 count) = ElzoraGlobalClubLib
+            .enterGlobalClubPool(
+                _globalClubPoolNodes,
+                globalClubPoolHead,
+                _users,
+                userClubProgress,
+                userRankCompleted,
+                clubRanks,
+                entrant
+            );
 
-        userClubProgress[upline][rankIndex]++;
-        ClubRankConfig memory config = clubRanks[rankIndex];
-
-        if (userClubProgress[upline][rankIndex] >= config.requiredMembers) {
-            userRankCompleted[upline][rankIndex] = true;
-            _users[upline].currentRank = rankIndex + 2; // Advance rank
-
-            // Credit Net Profit instantly to user wallet
-            uint256 netProfitAmount = config.netProfit * tokenUnit;
+        for (uint256 i = 0; i < count; i++) {
+            address winner = winners[i];
+            uint256 r = rankIndices[i];
+            ClubRankConfig storage cfg = clubRanks[r];
+            uint256 netProfitAmount = cfg.netProfit * tokenUnit;
             if (netProfitAmount > 0) {
-                _creditIncome(upline, netProfitAmount, 4);
+                _creditIncome(winner, netProfitAmount, 4);
             }
 
-            // Credit Sponsor Commission if applicable
-            uint256 sponsorBonus = config.sponsorIncome * tokenUnit;
-            address sponsor = _users[upline].sponsor;
+            uint256 sponsorBonus = cfg.sponsorIncome * tokenUnit;
             if (sponsorBonus > 0) {
-                if (sponsor != address(0) && _users[sponsor].isRegistered) {
-                    _creditIncome(sponsor, sponsorBonus, 4);
+                address sp = _users[winner].sponsor;
+                if (sp != address(0) && _users[sp].isRegistered) {
+                    _creditIncome(sp, sponsorBonus, 4);
                 } else {
-                    _sendMissedToTreasury(sponsor, sponsorBonus, 4, REASON_SPONSOR_INACTIVE);
+                    _reserveMissedForBinary(sp, sponsorBonus, 4, REASON_SPONSOR_INACTIVE);
                 }
             }
 
             emit ClubRankAdvanced(
-                upline,
-                rankIndex + 1,
+                winner,
+                r + 1,
                 netProfitAmount,
-                config.upgradeFee * tokenUnit,
+                cfg.upgradeFee * tokenUnit,
                 sponsorBonus
             );
-
-            // Promote to next rank: credit flows to the target level upline ancestor
-            if (rankIndex < 7) {
-                address nextUpline = _getClubTargetUpline(upline, rankIndex + 1);
-                _notifyTeamClubProgression(nextUpline, rankIndex + 1);
-            }
         }
     }
 
-    function _getClubTargetUpline(address startUser, uint256 targetRankIndex) internal view returns (address) {
-        address curr = startUser;
-        uint256 requiredLevels = targetRankIndex + 1;
-
-        for (uint256 i = 0; i < requiredLevels; i++) {
-            address p = _users[curr].parent;
-            if (p == address(0)) {
-                return rootAddress;
-            }
-            curr = p;
-        }
-
-        while (curr != address(0) && userRankCompleted[curr][targetRankIndex]) {
-            curr = _users[curr].parent;
-        }
-
-        return curr != address(0) ? curr : rootAddress;
+    function syncGlobalClubPoolState(address[] calldata orderedUsers) external onlyOwner {
+        ElzoraGlobalClubLib.syncGlobalClubPoolState(
+            _globalClubPoolNodes,
+            globalClubPoolHead,
+            _users,
+            userClubProgress,
+            userRankCompleted,
+            clubRanks,
+            orderedUsers
+        );
     }
 
-    // --- Champion Club Monthly Batched Distribution (Admin Driven) ---
+    function getGlobalClubPoolNodes(uint256 rankIndex) external view returns (address[] memory) {
+        if (rankIndex >= 8) return new address[](0);
+        return _globalClubPoolNodes[rankIndex];
+    }
+
+    // --- Champion Club View Compatibility (Pool Closed — Preserved for Gateway) ---
 
     uint256 public constant SECONDS_PER_MONTH = 30 * 86400;
     uint256 public constant MAX_CHAMPION_BATCH_SIZE = 100;
@@ -582,88 +583,6 @@ contract ElzoraMain is
     function getCurrentMonthEpoch() public view returns (uint256) {
         if (systemStartTime == 0 || block.timestamp <= systemStartTime) return 0;
         return (block.timestamp - systemStartTime) / SECONDS_PER_MONTH;
-    }
-
-    /**
-     * @notice Admin creates snapshot and calculation table of monthly Champion Pool
-     */
-    function createChampionMonthlySnapshot(uint256 monthEpoch) external onlyOwner {
-        if (monthEpoch >= getCurrentMonthEpoch()) revert MonthNotClosed();
-        ChampionMonthRecord storage record = championMonthlyRecords[monthEpoch];
-        if (record.isSnapshotCreated) revert MonthAlreadyDistributed();
-
-        uint256 pool = championPoolBalance;
-        if (pool == 0) revert NothingToWithdraw();
-
-        uint256 totalMembers = championMembers.length;
-        if (totalMembers == 0) {
-            // No qualified members this month: Pool goes directly to Treasury
-            championPoolBalance = 0;
-            record.totalPool = pool;
-            record.isSnapshotCreated = true;
-            record.isFullyDistributed = true;
-
-            _sendMissedToTreasury(address(0), pool, 5, REASON_NO_CHAMPION);
-            emit ChampionMonthlyPoolSnapshot(monthEpoch, pool, 0, 0);
-            return;
-        }
-
-        uint256 rewardPerUser = pool / totalMembers;
-
-        record.totalPool = pool;
-        record.totalMembers = totalMembers;
-        record.rewardPerMember = rewardPerUser;
-        record.distributedMembersCount = 0;
-        record.isSnapshotCreated = true;
-        record.isFullyDistributed = false;
-
-        // Reset the pool accumulator for next month
-        championPoolBalance = 0;
-
-        emit ChampionMonthlyPoolSnapshot(monthEpoch, pool, totalMembers, rewardPerUser);
-    }
-
-    /**
-     * @notice Admin distributes pool to qualified members in safe batches of 50-100 to avoid block gas limits.
-     * All rewards are transferred INSTANTLY to qualified members' wallets.
-     */
-    function distributeChampionBatch(
-        uint256 monthEpoch,
-        uint256 batchSize
-    ) external onlyOwner whenNotPaused nonReentrant {
-        if (batchSize == 0 || batchSize > MAX_CHAMPION_BATCH_SIZE) revert BatchSizeExceeded();
-
-        ChampionMonthRecord storage record = championMonthlyRecords[monthEpoch];
-        if (!record.isSnapshotCreated) revert NotEligibleForChampion();
-        if (record.isFullyDistributed) revert MonthAlreadyDistributed();
-
-        uint256 startIndex = record.distributedMembersCount;
-        uint256 totalMembers = record.totalMembers;
-        uint256 endIndex = startIndex + batchSize;
-        if (endIndex > totalMembers) {
-            endIndex = totalMembers;
-        }
-
-        uint256 rewardPerMember = record.rewardPerMember;
-        uint256 paidCount = 0;
-        uint256 totalBatchAmount = 0;
-
-        for (uint256 i = startIndex; i < endIndex; i++) {
-            address member = championMembers[i];
-            if (!hasReceivedChampionMonth[monthEpoch][member]) {
-                hasReceivedChampionMonth[monthEpoch][member] = true;
-                paidCount++;
-                totalBatchAmount += rewardPerMember;
-                _creditIncome(member, rewardPerMember, 5);
-            }
-        }
-
-        record.distributedMembersCount = endIndex;
-        if (endIndex >= totalMembers) {
-            record.isFullyDistributed = true;
-        }
-
-        emit ChampionBatchDistributed(monthEpoch, startIndex, endIndex, paidCount, totalBatchAmount);
     }
 
     function getChampionMembersCount() external view returns (uint256) {
@@ -700,7 +619,7 @@ contract ElzoraMain is
             record.isSnapshotCreated = true;
             record.isFullyDistributed = true;
 
-            _sendMissedToTreasury(address(0), pool, 6, REASON_NO_WEEKLY);
+            _reserveMissedForBinary(address(0), pool, 6, REASON_NO_WEEKLY);
             emit WeeklyPoolSnapshot(epoch, pool, 0, 0);
             return;
         }
@@ -771,27 +690,6 @@ contract ElzoraMain is
         weeklyPoolBalance[fromEpoch] = 0;
         weeklyPoolBalance[toEpoch] += amt;
         emit WeeklyPoolRollover(fromEpoch, toEpoch, amt);
-    }
-
-    /**
-     * @notice Distribute undistributed weekly pool balance immediately to default qualifiers (First 3 IDs)
-     * @param fromEpoch The epoch containing undistributed funds (e.g. Epoch 2 where $39 is stored)
-     */
-    function distributeUndistributedWeeklyToDefaultQualifiers(uint256 fromEpoch) external onlyOwner nonReentrant {
-        uint256 total = weeklyPoolBalance[fromEpoch];
-        if (total == 0) revert NothingToWithdraw();
-
-        weeklyPoolBalance[fromEpoch] = 0;
-
-        uint256 perUser = total / 3;
-
-        for (uint256 i = 1; i <= 3 && i < globalMatrixUsers.length; i++) {
-            address user = globalMatrixUsers[i];
-            if (user != address(0) && _users[user].isRegistered) {
-                _creditIncome(user, perUser, 6);
-                emit WeeklyRewardClaimed(user, fromEpoch, perUser);
-            }
-        }
     }
 
     function getWeeklyQualifiersCount(uint256 epoch) external view returns (uint256) {
@@ -967,11 +865,10 @@ contract ElzoraMain is
 
     // --- Internal Accounting & Instant Wallet Transfers ---
 
-    function _sendMissedToTreasury(address intendedUser, uint256 amount, uint8 category, bytes32 reason) internal {
+    function _reserveMissedForBinary(address intendedUser, uint256 amount, uint8 category, bytes32 reason) internal {
         if (amount == 0) return;
-        totalIncomeDistributed += amount;
-        IERC20(paymentToken).safeTransfer(treasuryWallet, amount);
-        emit MissedIncomeSentToTreasury(intendedUser, amount, category, reason);
+        binaryReserveBalance += amount;
+        emit MissedIncomeReservedToBinary(intendedUser, amount, category, reason, binaryReserveBalance);
     }
 
     function _creditIncome(address user, uint256 amount, uint8 category) internal {
@@ -1029,15 +926,19 @@ contract ElzoraMain is
     /**
      * @notice Add to pending deduction amount for a user.
      */
+    function _validateBacklogUserAndAmount(address user, uint256 amount) internal view {
+        if (user == address(0)) revert ZeroAddress();
+        if (amount == 0) revert InvalidAmount();
+        if (!_users[user].isRegistered) revert UserNotRegistered();
+    }
+
     /**
      * @notice Issue missing/backlog binary matching income for a user who qualified but was underpaid.
      * @param user The member address to credit.
      * @param pairs Number of pairs to pay out ($2 per pair).
      */
     function issueBacklogBinaryIncome(address user, uint256 pairs) external onlyOwner {
-        if (user == address(0)) revert ZeroAddress();
-        if (pairs == 0) revert InvalidAmount();
-        if (!_users[user].isRegistered) revert UserNotRegistered();
+        _validateBacklogUserAndAmount(user, pairs);
 
         uint256 matchAmount = pairs * PAIR_RATE_USD * tokenUnit;
         _creditIncome(user, matchAmount, 3);
@@ -1050,9 +951,7 @@ contract ElzoraMain is
      * @param amount The USD amount in tokenUnit (e.g. USDT with 18 decimals).
      */
     function issueBacklogAffiliateIncome(address user, uint256 amount) external onlyOwner {
-        if (user == address(0)) revert ZeroAddress();
-        if (amount == 0) revert InvalidAmount();
-        if (!_users[user].isRegistered) revert UserNotRegistered();
+        _validateBacklogUserAndAmount(user, amount);
 
         _creditIncome(user, amount, 2);
         emit BacklogAffiliateIncomeIssued(user, amount);
@@ -1064,9 +963,7 @@ contract ElzoraMain is
      * @param amount The USD amount in tokenUnit (e.g. USDT with 18 decimals).
      */
     function issueBacklogClubIncome(address user, uint256 amount) external onlyOwner {
-        if (user == address(0)) revert ZeroAddress();
-        if (amount == 0) revert InvalidAmount();
-        if (!_users[user].isRegistered) revert UserNotRegistered();
+        _validateBacklogUserAndAmount(user, amount);
 
         _creditIncome(user, amount, 4);
     }
@@ -1163,12 +1060,6 @@ contract ElzoraMain is
     function setExemptFromDirects(address account, bool status) external onlyOwner {
         if (account == address(0)) revert ZeroAddress();
         isExemptFromDirects[account] = status;
-        if (status) {
-            if (!isChampionMember[account]) {
-                isChampionMember[account] = true;
-                championMembers.push(account);
-            }
-        }
     }
 
     // --- View Functions ---
@@ -1263,16 +1154,70 @@ contract ElzoraMain is
     }
 
     function setMemberId(address user, uint256 memberId) public onlyOwner {
-        if (user == address(0)) revert ZeroAddress();
-        uint256 oldId = addressToMemberId[user];
-        if (oldId > 0) delete memberIdToAddress[oldId];
-        if (memberId > 0) {
-            memberIdToAddress[memberId] = user;
-            addressToMemberId[user] = memberId;
-            emit MemberIdAssigned(user, memberId);
-        } else {
-            delete addressToMemberId[user];
+        ElzoraWalletMigrationLib.setMemberId(memberIdToAddress, addressToMemberId, user, memberId);
+    }
+
+    /**
+     * @notice Admin function to migrate a registered member's wallet address by their Member ID.
+     * @dev Atomically updates all profile, binary tree, sponsor, Global Matrix, Single-Leg queue,
+     *      weekly pool, club progression, milestone, exemption, deduction, and Member ID records.
+     */
+    function changeUserWalletByMemberId(uint256 memberId, address newWallet) external onlyOwner nonReentrant {
+        address oldWallet = ElzoraWalletMigrationLib.validateMigrationTarget(
+            memberIdToAddress,
+            _users,
+            addressToMemberId,
+            userGlobalMatrixId,
+            isAuthorizedGateway,
+            address(this),
+            gatewayContract,
+            memberId,
+            newWallet
+        );
+
+        ElzoraWalletMigrationLib.migrateCoreAccount(
+            _users,
+            _incomes,
+            _directReferrals,
+            isExemptFromDirects,
+            pendingIncomeDeduction,
+            userDailyPairs,
+            memberIdToAddress,
+            addressToMemberId,
+            walletMigratedTo,
+            block.timestamp / SECONDS_PER_DAY,
+            memberId,
+            oldWallet,
+            newWallet
+        );
+        if (rootAddress == oldWallet) {
+            rootAddress = newWallet;
         }
+
+        ElzoraWalletMigrationLib.migratePoolsAndMatrix(
+            userGlobalMatrixId,
+            globalMatrixUsers,
+            _userGlobalClubEntries,
+            globalClubEntries,
+            userGlobalClubTotalCycles,
+            userClubProgress,
+            userRankCompleted,
+            hasClaimedMilestone,
+            weeklyDirectCount,
+            hasReceivedWeeklyReward,
+            isWeeklyQualifier,
+            _weeklyQualifiers,
+            isChampionMember,
+            championMembers,
+            hasReceivedChampionMonth,
+            _globalClubPoolNodes,
+            getCurrentWeeklyEpoch(),
+            getCurrentMonthEpoch(),
+            oldWallet,
+            newWallet
+        );
+
+        emit UserWalletChanged(memberId, oldWallet, newWallet, block.timestamp);
     }
 
     /**

@@ -28,8 +28,8 @@ const ELZORA_ENGLISH_LINES = [
   {
     type: 'bullet',
     topic: 'package_overview',
-    text: '7 Core Streams ($50 Package) + 1 Global Club ($25): Direct 20% ($10), 20-Level Affiliate 14% ($7), 8 Club Ranks 24% ($12), Binary Matching 20% ($10), Champion Royalty 6% ($3), Weekly Pool 6% ($3), 27 Milestones 10% ($5), plus the $25 Global Club.',
-    spoken: 'The 50 dollar package splits across 7 core streams: 20 percent Direct, 14 percent 20-Level Affiliate, 24 percent 8 Club Ranks, 20 percent Binary Matching, 6 percent Champion Royalty, 6 percent Weekly Pool, and 10 percent Lifetime Milestones, alongside the separate 25 dollar Global Club.',
+    text: '6 Core Streams ($50 Package) + 1 Global Club ($25): Direct 20% ($10), 20-Level Affiliate 14% ($7), 8 Club Ranks 24% ($12), Binary Matching 26% ($13 at $4/pair), Weekly Pool 6% ($3), 27 Milestones 10% ($5), plus the $25 Global Club.',
+    spoken: 'The 50 dollar package splits across 6 active core streams: 20 percent Direct, 14 percent 20-Level Affiliate, 24 percent 8 Club Ranks, 26 percent Binary Matching at 4 dollars per pair, 6 percent Weekly Pool, and 10 percent Lifetime Milestones, alongside the separate 25 dollar Global Club.',
   },
   {
     type: 'subheading',
@@ -70,14 +70,14 @@ const ELZORA_ENGLISH_LINES = [
   {
     type: 'subheading',
     topic: 'binary_matching',
-    text: 'Stream 4: 1:1 Binary Matching Pool (20% = $10) & Perpetual Carry-Forward',
+    text: 'Stream 4: 1:1 Binary Matching Pool (26% = $13) & Perpetual Carry-Forward',
     spoken: 'Next is Stream 4: the 1 to 1 Binary Matching Pool with perpetual carry-forward.',
   },
   {
     type: 'bullet',
     topic: 'binary_matching',
-    text: 'Binary Pair Payout ($2.00 / Pair): Every 1 Left and 1 Right activation across infinite binary depth matches into a pair paying $2.00 USDT instantly.',
-    spoken: 'Every 1 Left and 1 Right team activation across infinite depth forms a pair paying 2 dollars USDT instantly.',
+    text: 'Binary Pair Payout ($4.00 / Pair): Every 1 Left and 1 Right activation across infinite binary depth matches into a pair paying $4.00 USDT instantly.',
+    spoken: 'Every 1 Left and 1 Right team activation across infinite depth forms a pair paying 4 dollars USDT instantly.',
   },
   {
     type: 'bullet',
@@ -88,8 +88,8 @@ const ELZORA_ENGLISH_LINES = [
   {
     type: 'bullet',
     topic: 'binary_matching',
-    text: 'Daily Cap & Zero Flush: Standard cap is 50 pairs per day ($100.00/day or $3,000/month), resetting at 00:00 UTC. Unmatched power-leg volume and excess pairs carry forward perpetually and never flush.',
-    spoken: 'The standard daily cap is 50 pairs, equal to 100 dollars per day, resetting at midnight UTC. Unmatched power-leg volume never flushes and carries forward perpetually.',
+    text: 'Daily Cap & Zero Flush: Standard cap is 25 pairs per day ($100.00/day or $3,000/month), resetting at 00:00 UTC. Unmatched power-leg volume and excess pairs carry forward perpetually and never flush.',
+    spoken: 'The standard daily cap is 25 pairs, equal to 100 dollars per day, resetting at midnight UTC. Unmatched power-leg volume never flushes and carries forward perpetually.',
   },
   {
     type: 'subheading',
@@ -118,14 +118,8 @@ const ELZORA_ENGLISH_LINES = [
   {
     type: 'subheading',
     topic: 'club_matrices',
-    text: 'Stream 5 & 6: Champion Royalty (6% = $3) & Weekly Performance Pool (6% = $3)',
-    spoken: 'Next are Streams 5 and 6: the Monthly Champion Royalty Pool and the Weekly Performance Pool.',
-  },
-  {
-    type: 'bullet',
-    topic: 'club_matrices',
-    text: 'Champion Club Royalty (6% = $3.00): Accumulates $3.00 per activation over 30-day monthly epochs and distributes equally to lifetime leaders with 30 direct active referrals.',
-    spoken: 'Champion Club Royalty collects 3 dollars per activation over 30-day monthly epochs and divides equally among permanent qualifiers with 30 direct referrals.',
+    text: 'Stream 6: Weekly Performance Pool (6% = $3)',
+    spoken: 'Next is Stream 6: the Weekly Performance Pool.',
   },
   {
     type: 'bullet',

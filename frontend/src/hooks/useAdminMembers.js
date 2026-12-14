@@ -105,7 +105,17 @@ export function useAdminMembers() {
 
       const gatewayAddr = contractAddresses.GATEWAY
       const mainAddr = contractAddresses.TETHER_STREAM
-      const rootAddr = (contractAddresses.ROOT_ID || '0x23cC13FF391bBcbF573467138d5DF4D9174B64Eb')
+      let rootAddr = contractAddresses.ROOT_ID || '0xE60746348b128D3D99546d78E646946599a0311e'
+      try {
+        const liveRoot = await publicClient.readContract({
+          address: gatewayAddr,
+          abi: ELZORA_GATEWAY_ABI,
+          functionName: 'rootAddress',
+        })
+        if (liveRoot && liveRoot !== '0x0000000000000000000000000000000000000000') {
+          rootAddr = liveRoot
+        }
+      } catch {}
 
       // ── PRIMARY: BFS traversal via getDirectReferrals ──────────────────────
       const bfsAddresses = await discoverAllMembersViaBFS(
@@ -326,8 +336,16 @@ export function useAdminMembers() {
         })
       )
 
-      // Filter to only show registered members
+      // Filter to only show registered members (excludes migrated/removed old wallets)
       const registeredMembers = memberList.filter((m) => m.active)
+
+      // Prune stale migrated wallets from localStorage cache
+      if (typeof localStorage !== 'undefined' && registeredMembers.length > 0) {
+        try {
+          const cacheKey = `elzora_known_users_${mainAddr.toLowerCase()}`
+          localStorage.setItem(cacheKey, JSON.stringify(registeredMembers.map((m) => m.address)))
+        } catch {}
+      }
 
       // Re-assign sequential IDs
       registeredMembers.forEach((m, i) => { m.id = i + 1 })

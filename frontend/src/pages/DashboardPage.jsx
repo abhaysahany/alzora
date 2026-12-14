@@ -538,7 +538,10 @@ export function DashboardPage() {
                 </div>
                 <div style={{ background: 'rgba(6, 8, 20, 0.6)', padding: '8px 10px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.06)' }}>
                   <div style={{ fontSize: '0.68rem', color: 'var(--muted)' }}>Matched Pairs</div>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#c084fc' }}>{(Number(incomeBreakdown?.matchingIncome || 0) / 2).toFixed(0)} <span style={{ fontSize: '0.7rem' }}>Pairs</span></div>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#c084fc' }}>
+                    {Math.max(0, Math.min(Number(leftTeamCount || 0) - Number(profile?.leftCarryVolume || 0), Number(rightTeamCount || 0) - Number(profile?.rightCarryVolume || 0)))}{' '}
+                    <span style={{ fontSize: '0.7rem' }}>Pairs</span>
+                  </div>
                 </div>
               </div>
 
@@ -633,95 +636,8 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {/* CHAMPION CLUB & WEEKLY REWARD PERFORMANCE STRATEGY CARDS */}
+        {/* WEEKLY REWARD PERFORMANCE STRATEGY CARD */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
-          
-          {/* Champion Club Strategy Card */}
-          <div
-            style={{
-              background: 'linear-gradient(135deg, rgba(20, 24, 62, 0.9) 0%, rgba(12, 16, 42, 0.98) 100%)',
-              border: champion.isEligible ? '1px solid rgba(251, 191, 36, 0.6)' : '1px solid rgba(251, 191, 36, 0.3)',
-              borderRadius: 20,
-              padding: 20,
-              boxShadow: champion.isEligible ? '0 10px 30px rgba(251, 191, 36, 0.15)' : '0 10px 30px rgba(0,0,0,0.3)',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-            }}
-          >
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{ padding: 8, borderRadius: 10, background: 'rgba(251, 191, 36, 0.18)' }}>
-                    <Sparkles size={18} color="#fbbf24" />
-                  </div>
-                  <div>
-                    <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 900, color: '#f8fafc' }}>
-                      Champion Club (Monthly Pool)
-                    </h3>
-                    <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>$3 per registration across whole company</span>
-                  </div>
-                </div>
-                <span
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: 16,
-                    fontSize: '0.72rem',
-                    fontWeight: 800,
-                    background: champion.isEligible ? 'rgba(74, 222, 128, 0.15)' : 'rgba(251, 191, 36, 0.15)',
-                    color: champion.isEligible ? '#4ade80' : '#fbbf24',
-                    border: champion.isEligible ? '1px solid #4ade80' : '1px solid rgba(251, 191, 36, 0.4)',
-                  }}
-                >
-                  {champion.isEligible ? 'QUALIFIED ✅' : 'IN PROGRESS ⏳'}
-                </span>
-              </div>
-
-              {/* Progress Bar & Status */}
-              <div style={{ background: 'rgba(6, 8, 20, 0.6)', padding: '12px 14px', borderRadius: 14, border: '1px solid rgba(255, 255, 255, 0.05)', marginBottom: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: 5 }}>
-                  <span style={{ color: '#cbd5e1' }}>Direct Referrals Requirement:</span>
-                  <strong style={{ color: '#fbbf24' }}>{profile?.directCount || 0} / 30 Directs</strong>
-                </div>
-                <div style={{ height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.08)', overflow: 'hidden', marginBottom: 6 }}>
-                  <div
-                    style={{
-                      width: `${Math.min(100, Math.round(((profile?.directCount || 0) / 30) * 100))}%`,
-                      background: 'linear-gradient(90deg, #f59e0b, #fbbf24)',
-                      height: '100%',
-                      transition: 'width 0.3s',
-                    }}
-                  />
-                </div>
-                <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
-                  {champion.isEligible
-                    ? '🎉 You have achieved Champion Club qualification! You receive an equal share of the monthly pool in batches directly to your wallet.'
-                    : `Achieve 30 directs to lock your lifetime qualification in the monthly turnover royalty pool.`}
-                </span>
-              </div>
-
-              {/* Earnings & Pool Metrics */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <div style={{ background: 'rgba(6, 8, 20, 0.7)', padding: '10px 12px', borderRadius: 12, border: '1px solid rgba(251, 191, 36, 0.2)' }}>
-                  <span style={{ fontSize: '0.7rem', color: '#94a3b8', display: 'block' }}>Your Received Champion Income</span>
-                  <span style={{ fontSize: '1.15rem', fontWeight: 900, color: '#fbbf24' }}>
-                    ${Number(incomeBreakdown?.championIncome || 0).toFixed(2)} <span style={{ fontSize: '0.72rem' }}>USDT</span>
-                  </span>
-                </div>
-                <div style={{ background: 'rgba(6, 8, 20, 0.7)', padding: '10px 12px', borderRadius: 12, border: '1px solid rgba(251, 191, 36, 0.2)' }}>
-                  <span style={{ fontSize: '0.7rem', color: '#94a3b8', display: 'block' }}>Current Monthly Pool</span>
-                  <span style={{ fontSize: '1.15rem', fontWeight: 900, color: '#4ade80' }}>
-                    ${Number(overview?.championPoolBalance || 0).toFixed(2)} <span style={{ fontSize: '0.72rem' }}>USDT</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ marginTop: 12, fontSize: '0.72rem', color: '#94a3b8', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Clock size={13} color="#fbbf24" />
-              <span>Monthly closing handled by Admin. Distributed directly to member wallets in batches of 50-100.</span>
-            </div>
-          </div>
 
           {/* Weekly Reward Strategy Card */}
           <div
@@ -879,32 +795,32 @@ export function DashboardPage() {
               <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#f8fafc', margin: '2px 0 6px' }}>
                 ${Number(incomeBreakdown?.clubIncome || 0).toFixed(2)}
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#c084fc', fontWeight: 600 }}>8 Cascading Ranks (Starter → Legend)</div>
+              <div style={{ fontSize: '0.78rem', color: '#c084fc', fontWeight: 600 }}>8 Global Pool Trees (Starter → Legend)</div>
             </div>
 
             {/* Stream 4: Binary Matching */}
             <div style={{ background: 'rgba(13, 18, 45, 0.75)', border: '1px solid rgba(74, 222, 128, 0.25)', borderRadius: 18, padding: 20 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <span style={{ fontSize: '0.74rem', color: '#94a3b8', fontWeight: 800, letterSpacing: '0.05em' }}>4. BINARY MATCHING ($2 / Pair)</span>
+                <span style={{ fontSize: '0.74rem', color: '#94a3b8', fontWeight: 800, letterSpacing: '0.05em' }}>4. BINARY MATCHING ($4 / Pair)</span>
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#4ade80' }} />
               </div>
               <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#f8fafc', margin: '2px 0 6px' }}>
                 ${Number(incomeBreakdown?.matchingIncome || 0).toFixed(2)}
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#4ade80', fontWeight: 600 }}>$2 per matched pair (Today: {matching.todayPairs} pairs)</div>
+              <div style={{ fontSize: '0.78rem', color: '#4ade80', fontWeight: 600 }}>$4 per matched pair (Today: {matching.todayPairs}/25 pairs)</div>
             </div>
 
-            {/* Stream 5: Champion Club */}
+            {/* Stream 5: Champion Club (Previous Earnings Only — Pool Closed) */}
             <div style={{ background: 'rgba(13, 18, 45, 0.75)', border: '1px solid rgba(251, 191, 36, 0.25)', borderRadius: 18, padding: 20 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <span style={{ fontSize: '0.74rem', color: '#94a3b8', fontWeight: 800, letterSpacing: '0.05em' }}>5. CHAMPION CLUB (6%)</span>
+                <span style={{ fontSize: '0.74rem', color: '#94a3b8', fontWeight: 800, letterSpacing: '0.05em' }}>5. CHAMPION CLUB (PREVIOUS)</span>
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#fbbf24' }} />
               </div>
               <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#f8fafc', margin: '2px 0 6px' }}>
                 ${Number(incomeBreakdown?.championIncome || 0).toFixed(2)}
               </div>
-              <div style={{ fontSize: '0.78rem', color: champion.isEligible ? '#10b981' : '#fbbf24', fontWeight: 600 }}>
-                {champion.isEligible ? 'Eligible Champion Member ✅' : `${profile?.directCount || 0}/30 Directs to Qualify`}
+              <div style={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: 600 }}>
+                Historical Champion Earnings (Pool Closed)
               </div>
             </div>
 

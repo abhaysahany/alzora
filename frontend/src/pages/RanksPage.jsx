@@ -1,5 +1,7 @@
-import React, { useState } from 'react'
+import React from 'react'
+import { useAccount } from 'wagmi'
 import { MemberLayout } from '../components/MemberLayout'
+import { CascadingClubMatrixView } from '../components/CascadingClubMatrixView'
 import { useTetherStream } from '../hooks/useTetherStream'
 import {
   Award,
@@ -27,27 +29,13 @@ const CLUB_RANKS = [
 ]
 
 export function RanksPage() {
-  const { profile, champion, overview, claimChampionReward, loading, error } = useTetherStream()
-  const [successMsg, setSuccessMsg] = useState('')
-
-  const handleClaimChampion = async () => {
-    setSuccessMsg('')
-    try {
-      await claimChampionReward()
-      setSuccessMsg('Champion Club Dividend claimed successfully!')
-      setTimeout(() => setSuccessMsg(''), 5000)
-    } catch (err) {
-      console.error(err)
-    }
-  }
+  const { address } = useAccount()
+  const { profile } = useTetherStream()
 
   const currentRankNum = Number(profile?.currentRank || 1)
-  const directCount = Number(profile?.directCount || 0)
-  const championTarget = 30
-  const championProgress = Math.min(100, Math.round((directCount / championTarget) * 100))
 
   return (
-    <MemberLayout pageTitle="8 Club Ranks & Champion Club">
+    <MemberLayout pageTitle="8 Club Ranks">
       <div style={{ maxWidth: 1280, margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', gap: 20 }}>
         
         {/* Banner */}
@@ -86,7 +74,7 @@ export function RanksPage() {
                 8 Club Ranks & Automated Upgrades
               </h1>
               <p style={{ margin: '4px 0 0', color: '#94a3b8', fontSize: '0.84rem' }}>
-                Cascading 2-matrix queue where qualifying members advance through automated contract upgrades.
+                8 Separate Top-to-Bottom, Left-to-Right Global Pool Trees where qualifying members advance through automated contract upgrades.
               </p>
             </div>
 
@@ -108,92 +96,13 @@ export function RanksPage() {
           </div>
         </div>
 
-        {/* NOTIFICATIONS */}
-        {successMsg && (
-          <div
-            style={{
-              padding: '14px 20px',
-              borderRadius: 16,
-              background: 'rgba(16, 185, 129, 0.15)',
-              border: '1px solid rgba(16, 185, 129, 0.4)',
-              color: '#34d399',
-              fontWeight: 700,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              boxShadow: '0 8px 20px rgba(16, 185, 129, 0.15)',
-            }}
-          >
-            <CheckCircle2 size={20} color="#22c55e" />
-            <span>{successMsg}</span>
-          </div>
+        {/* LIVE 8-RANK GLOBAL POOL TREES & SYSTEM IDs NEEDED */}
+        {address && (
+          <CascadingClubMatrixView
+            targetAddress={address}
+            title="Live 8-Rank Global Pool Trees & Approx System IDs Needed"
+          />
         )}
-
-        {/* CHAMPION CLUB HERO CARD */}
-        <div
-          style={{
-            background: 'linear-gradient(135deg, rgba(30, 27, 75, 0.85) 0%, rgba(15, 23, 42, 0.95) 100%)',
-            border: '1px solid rgba(251, 191, 36, 0.35)',
-            borderRadius: 22,
-            padding: 26,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 20,
-            boxShadow: '0 10px 30px rgba(0,0,0,0.4)',
-          }}
-        >
-          <div style={{ flex: 1, minWidth: 280 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#fbbf24', fontSize: '0.78rem', fontWeight: 800, letterSpacing: '0.05em', marginBottom: 6 }}>
-              <Crown size={16} /> CHAMPION CLUB (6% LIFETIME ROYALTY POOL)
-            </div>
-            <h3 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 900, color: '#f8fafc' }}>
-              30 Direct Referrals Requirement
-            </h3>
-            <p style={{ margin: '6px 0 12px', color: '#cbd5e1', fontSize: '0.86rem' }}>
-              Direct Sponsors: <strong style={{ color: '#38bdf8' }}>{directCount} / {championTarget}</strong> • 
-              Status: <strong style={{ color: champion.isEligible ? '#4ade80' : '#fbbf24' }}>{champion.isEligible ? 'QUALIFIED CHAMPION ✅' : 'IN PROGRESS'}</strong>
-            </p>
-
-            {/* Progress bar */}
-            <div style={{ maxWidth: 420 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: '#94a3b8', marginBottom: 4 }}>
-                <span>Progress to Royalty</span>
-                <span>{championProgress}%</span>
-              </div>
-              <div style={{ height: 7, borderRadius: 4, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-                <div style={{ width: `${championProgress}%`, height: '100%', background: champion.isEligible ? '#4ade80' : 'linear-gradient(90deg, #fbbf24, #f59e0b)' }} />
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
-            <div style={{ textAlign: 'right', background: 'rgba(6, 8, 20, 0.8)', padding: '12px 20px', borderRadius: 16, border: '1px solid rgba(251, 191, 36, 0.25)' }}>
-              <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 700, letterSpacing: '0.05em' }}>UNCLAIMED DIVIDEND</div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#4ade80' }}>${Number(champion.pendingReward || 0).toFixed(2)} <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>USDT</span></div>
-            </div>
-
-            <button
-              onClick={handleClaimChampion}
-              disabled={loading || !champion.isEligible || Number(champion.pendingReward || 0) <= 0}
-              style={{
-                padding: '14px 24px',
-                borderRadius: 14,
-                border: 'none',
-                background: champion.isEligible && Number(champion.pendingReward || 0) > 0 ? 'linear-gradient(135deg, #10b981, #059669)' : 'rgba(255,255,255,0.06)',
-                color: champion.isEligible && Number(champion.pendingReward || 0) > 0 ? '#fff' : '#64748b',
-                fontWeight: 800,
-                fontSize: '0.92rem',
-                cursor: champion.isEligible && Number(champion.pendingReward || 0) > 0 ? 'pointer' : 'not-allowed',
-                boxShadow: champion.isEligible && Number(champion.pendingReward || 0) > 0 ? '0 10px 25px rgba(16, 185, 129, 0.4)' : 'none',
-                transition: 'all 0.2s',
-              }}
-            >
-              {loading ? 'Claiming...' : 'Claim Royalty Dividend'}
-            </button>
-          </div>
-        </div>
 
         {/* 8 CLUB RANKS TABLE */}
         <div
@@ -220,7 +129,7 @@ export function RanksPage() {
               <tr style={{ borderBottom: '1px solid rgba(139, 92, 246, 0.35)', color: '#c084fc', fontSize: '0.74rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 <th style={{ padding: '10px 14px' }}>Rank</th>
                 <th style={{ padding: '10px 14px' }}>Rank Name</th>
-                <th style={{ padding: '10px 14px' }}>Team Members</th>
+                <th style={{ padding: '10px 14px' }}>Global Slots</th>
                 <th style={{ padding: '10px 14px' }}>Gross Income</th>
                 <th style={{ padding: '10px 14px' }}>Package Upgrade</th>
                 <th style={{ padding: '10px 14px' }}>Sponsor Income</th>

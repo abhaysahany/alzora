@@ -12,7 +12,10 @@ describe("ELZORA Smart Contracts - Comprehensive System Test Suite", function ()
     const mockUSDT = (await ethers.deployContract("TestToken")) as any;
 
     // Deploy Implementation & ERC1967 Proxy
-    const impl = await ethers.deployContract("ElzoraMain");
+    const migLib = await ethers.deployContract("ElzoraWalletMigrationLib");
+    const impl = await ethers.deployContract("ElzoraMain", [], {
+      libraries: { ElzoraWalletMigrationLib: await migLib.getAddress() },
+    });
     const initData = impl.interface.encodeFunctionData("initialize", [
       deployer.address,
       await mockUSDT.getAddress(),
@@ -346,6 +349,51 @@ describe("ELZORA Smart Contracts - Comprehensive System Test Suite", function ()
       expect(treasuryBalAfter - treasuryBalBefore).to.equal(ethers.parseUnits("6", 6));
       // Champion pool is reset for next month
       expect(await elzoraMain.championPoolBalance()).to.equal(0n);
+    });
+
+    it("should allow admin to immediately snapshot and distribute Champion Pool before month-end via distributeChampionPoolNow", async function () {
+      const { elzoraMain, mockUSDT, deployer, root, user1, user2, user3, signers } =
+        await networkHelpers.loadFixture(deployElzoraFixture);
+
+      // Register 3 users to accumulate $9 Champion Pool (First 3 IDs become Champion members automatically)
+      await elzoraMain.connect(user1).register(root.address, root.address, 1);
+      await elzoraMain.connect(user2).register(root.address, root.address, 2);
+      await elzoraMain.connect(user3).register(root.address, user1.address, 1);
+
+      expect(await elzoraMain.championPoolBalance()).to.equal(ethers.parseUnits("9", 6));
+      expect(await elzoraMain.getChampionMembersCount()).to.equal(3n);
+
+      // Apply $1.50 pending deduction on user1 to verify deduction withholding works
+      await elzoraMain.connect(deployer).setPendingIncomeDeduction(user1.address, ethers.parseUnits("1.5", 6));
+
+      const rootBalBefore = await mockUSDT.balanceOf(root.address);
+      const user1BalBefore = await mockUSDT.balanceOf(user1.address);
+
+      // Distribute immediately into month epoch 1 while currentMonthEpoch is still 0
+      await expect(elzoraMain.connect(deployer).distributeChampionPoolNow(1))
+        .to.emit(elzoraMain, "ChampionMonthlyPoolSnapshot")
+        .and.to.emit(elzoraMain, "ChampionBatchDistributed");
+
+      const rootBalAfter = await mockUSDT.balanceOf(root.address);
+      const user1BalAfter = await mockUSDT.balanceOf(user1.address);
+
+      // $9 split across 3 champions = $3.00 each; user1 gets $3.00 - $1.50 deduction = $1.50 net
+      expect(rootBalAfter - rootBalBefore).to.equal(ethers.parseUnits("3", 6));
+      expect(user1BalAfter - user1BalBefore).to.equal(ethers.parseUnits("1.5", 6));
+      expect(await elzoraMain.pendingIncomeDeduction(user1.address)).to.equal(0n);
+      expect(await elzoraMain.championPoolBalance()).to.equal(0n);
+
+      const rec = await elzoraMain.championMonthlyRecords(1);
+      expect(rec.totalPool).to.equal(ethers.parseUnits("9", 6));
+      expect(rec.isSnapshotCreated).to.be.true;
+      expect(rec.isFullyDistributed).to.be.true;
+
+      // Re-using same epoch 1 reverts
+      await expect(elzoraMain.connect(deployer).distributeChampionPoolNow(1))
+        .to.be.revertedWithCustomError(elzoraMain, "MonthAlreadyDistributed");
+
+      // Prevent unused variable warning
+      expect(signers.length).to.be.gt(0);
     });
 
     it("should allow admin to take snapshot of closed week and batch distribute weekly reward to qualifiers", async function () {

@@ -12,7 +12,14 @@ describe("3-Tier Decoupling Test: Binary + Global Affiliate + Personal Club", fu
     const usdtAddr = await mockUSDT.getAddress();
 
     // Deploy ElzoraMain implementation & proxy
-    const impl = (await ethers.deployContract("ElzoraMain")) as any;
+    const migLib = await ethers.deployContract("ElzoraWalletMigrationLib");
+    const clubLib = await ethers.deployContract("ElzoraGlobalClubLib");
+    const impl = (await ethers.deployContract("ElzoraMain", [], {
+      libraries: {
+        ElzoraWalletMigrationLib: await migLib.getAddress(),
+        ElzoraGlobalClubLib: await clubLib.getAddress(),
+      },
+    })) as any;
 
     const initData = impl.interface.encodeFunctionData("initialize", [
       deployer.address,
@@ -69,7 +76,7 @@ describe("3-Tier Decoupling Test: Binary + Global Affiliate + Personal Club", fu
 
     // -------------------------------------------------------------
     // Step 3: Sponsor registers userB on RIGHT (position 2)
-    // -> Triggers 1:1 BINARY MATCH ($2.00)
+    // -> Triggers 1:1 BINARY MATCH ($4.00)
     // -> Completes PERSONAL STARTER CLUB (2/2) -> $10.00 Net Profit!
     // -> Advances Sponsor to Leader Club (Rank 2)!
     // -------------------------------------------------------------
@@ -94,15 +101,15 @@ describe("3-Tier Decoupling Test: Binary + Global Affiliate + Personal Club", fu
 
     // Verify Sponsor received:
     // +$10.00 Direct income (from userB)
-    // +$2.00 Binary matching (1 pair)
+    // +$4.00 Binary matching (1 pair @ $4/pair)
     // +$10.00 Starter Club Net Profit (personal club completion)
     // +$0.40 Global Affiliate matrix income (level 1 from userB)
-    // Total = $22.40 USDT
+    // Total = $24.40 USDT
     const balAfter = await mockUSDT.balanceOf(sponsor.address);
-    expect(balAfter - balBefore).to.equal((224n * tokenUnit) / 10n);
+    expect(balAfter - balBefore).to.equal((244n * tokenUnit) / 10n);
 
     const inc = await elzora.getIncomeBreakdown(sponsor.address);
-    expect(inc.matchingIncome).to.equal(2n * tokenUnit);
+    expect(inc.matchingIncome).to.equal(4n * tokenUnit);
     expect(inc.directIncome).to.equal(20n * tokenUnit); // $10 from userA + $10 from userB
     expect(inc.clubIncome).to.equal(10n * tokenUnit); // $10 Starter Club profit
     expect(inc.affiliateIncome).to.equal((40n * tokenUnit) / 100n); // $0.40 Global Affiliate
@@ -133,11 +140,11 @@ describe("3-Tier Decoupling Test: Binary + Global Affiliate + Personal Club", fu
     // -------------------------------------------------------------
     // Step 5: Test Overpaid Deduction & Backlog Income Issuance
     // -------------------------------------------------------------
-    // Admin sets $5 pending deduction for sponsor
-    await elzora.connect(deployer).setPendingIncomeDeduction(sponsor.address, 5n * tokenUnit);
-    expect(await elzora.pendingIncomeDeduction(sponsor.address)).to.equal(5n * tokenUnit);
+    // Admin sets $9 pending deduction for sponsor
+    await elzora.connect(deployer).setPendingIncomeDeduction(sponsor.address, 9n * tokenUnit);
+    expect(await elzora.pendingIncomeDeduction(sponsor.address)).to.equal(9n * tokenUnit);
 
-    // Admin issues backlog binary income (2 pairs = $4)
+    // Admin issues backlog binary income (2 pairs @ $4 = $8)
     // 100% should be withheld towards deduction!
     const balBeforeBacklog = await mockUSDT.balanceOf(sponsor.address);
     await elzora.connect(deployer).issueBacklogBinaryIncome(sponsor.address, 2);
@@ -147,6 +154,89 @@ describe("3-Tier Decoupling Test: Binary + Global Affiliate + Personal Club", fu
     // Remaining deduction is now $1
     expect(await elzora.pendingIncomeDeduction(sponsor.address)).to.equal(1n * tokenUnit);
 
+    // -------------------------------------------------------------
+    // Step 6: Verify Champion Pool Closure, $4/Pair, 25/Day Cap & Binary Reserve
+    // -------------------------------------------------------------
+    expect(await elzora.PAIR_RATE_USD()).to.equal(4n);
+    expect(await elzora.MAX_DAILY_PAIRS()).to.equal(25n);
+    expect(await elzora.CHAMPION_POOL_USD()).to.equal(0n);
+    expect(await elzora.MATCHING_INCOME_USD()).to.equal(13n);
+    expect(await elzora.championPoolBalance()).to.equal(0n);
+    // Missed income never went to Treasury; all missed income + $13/reg went to Binary Reserve
+    expect(await mockUSDT.balanceOf(treasury.address)).to.equal(0n);
+    expect(await elzora.binaryReserveBalance()).to.be.gt(0n);
+
     console.log("3-TIER ARCHITECTURE VERIFIED: 100% SUCCESS!");
+  });
+
+  it("Enforces 25/day pair cap ($100/day), funds Binary Reserve with missed income & $3 redirect, and stays ElzoraGateway compatible", async function () {
+    const { ethers } = await network.create();
+    const [deployer, root, userL, userR, treasury] = await ethers.getSigners();
+
+    const mockUSDT = (await ethers.deployContract("TestToken")) as any;
+    const usdtAddr = await mockUSDT.getAddress();
+    const migLib = await ethers.deployContract("ElzoraWalletMigrationLib");
+    const clubLib = await ethers.deployContract("ElzoraGlobalClubLib");
+    const impl = (await ethers.deployContract("ElzoraMain", [], {
+      libraries: {
+        ElzoraWalletMigrationLib: await migLib.getAddress(),
+        ElzoraGlobalClubLib: await clubLib.getAddress(),
+      },
+    })) as any;
+    const initData = impl.interface.encodeFunctionData("initialize", [
+      deployer.address,
+      usdtAddr,
+      treasury.address,
+      root.address,
+    ]);
+    const proxy = (await ethers.deployContract("ElzoraProxy", [
+      await impl.getAddress(),
+      initData,
+    ])) as any;
+    const elzora = (await ethers.getContractAt("ElzoraMain", await proxy.getAddress())) as any;
+    const gateway = (await ethers.deployContract("ElzoraGateway", [await proxy.getAddress()])) as any;
+    await elzora.connect(deployer).setGatewayContract(await gateway.getAddress());
+
+    const tokenUnit = await elzora.tokenUnit();
+    const mintAmount = ethers.parseUnits("1000", 18);
+
+    // Register 26 pairs (26 Left under userL and 26 Right under userR) under root
+    await mockUSDT.mint(userL.address, mintAmount);
+    await mockUSDT.connect(userL).approve(await gateway.getAddress(), ethers.MaxUint256);
+    await gateway.connect(userL).register(root.address, root.address, 1);
+
+    await mockUSDT.mint(userR.address, mintAmount);
+    await mockUSDT.connect(userR).approve(await gateway.getAddress(), ethers.MaxUint256);
+    await gateway.connect(userR).register(root.address, root.address, 2);
+
+    // 1 pair already matched for root from userL & userR = $4
+    expect((await elzora.getIncomeBreakdown(root.address)).matchingIncome).to.equal(4n * tokenUnit);
+
+    // Add 26 more pairs (26 on left, 26 on right) to hit daily cap of 25 pairs
+    for (let i = 0; i < 26; i++) {
+      const l = ethers.Wallet.createRandom().connect(ethers.provider);
+      const r = ethers.Wallet.createRandom().connect(ethers.provider);
+      await deployer.sendTransaction({ to: l.address, value: ethers.parseEther("0.05") });
+      await deployer.sendTransaction({ to: r.address, value: ethers.parseEther("0.05") });
+      await mockUSDT.mint(l.address, mintAmount);
+      await mockUSDT.mint(r.address, mintAmount);
+      await mockUSDT.connect(l).approve(await gateway.getAddress(), ethers.MaxUint256);
+      await mockUSDT.connect(r).approve(await gateway.getAddress(), ethers.MaxUint256);
+
+      await gateway.connect(l).register(userL.address, userL.address, 1);
+      await gateway.connect(r).register(userR.address, userR.address, 2);
+    }
+
+    // Root should hit daily cap of 25 pairs ($100.00 max matching income today)
+    const rootIncome = await elzora.getIncomeBreakdown(root.address);
+    expect(rootIncome.matchingIncome).to.equal(100n * tokenUnit);
+
+    // Gateway queries must succeed with zero errors
+    const dash = await gateway.getUserDashboard(root.address);
+    const overview = await gateway.getProtocolOverview();
+    expect(dash.todayMatchingPairs).to.equal(25n);
+    expect(overview.championPoolBalance).to.equal(0n);
+    expect(await mockUSDT.balanceOf(treasury.address)).to.equal(0n);
+    expect(await elzora.binaryReserveBalance()).to.be.gt(0n);
   });
 });

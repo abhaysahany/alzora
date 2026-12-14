@@ -31,14 +31,15 @@ function decodeElzoraError(err, fallback = 'Transaction failed. Please try again
 export function useElzora() {
   const { address, isConnected } = useWalletAuth()
   const chainId = useChainId()
-  const CONTRACT_ADDRESSES = getContractAddresses(chainId)
-  const tokenDecimals = getTokenDecimals(chainId)
-  const activeChain = Number(chainId) === 97 ? bscTestnet : bsc
+  const activeChainId = Number(chainId) === 97 ? 97 : 56
+  const CONTRACT_ADDRESSES = getContractAddresses(activeChainId)
+  const tokenDecimals = getTokenDecimals(activeChainId)
+  const activeChain = activeChainId === 97 ? bscTestnet : bsc
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const { writeContractAsync } = useWriteContract()
-  const publicClient = usePublicClient()
+  const publicClient = usePublicClient({ chainId: activeChainId })
 
   // 1. Fetch User Dashboard via ElzoraGateway
   const {
@@ -46,35 +47,63 @@ export function useElzora() {
     refetch: refetchDash,
     isFetched: isDashFetched,
     isLoading: isDashLoading,
+    isError: isDashError,
   } = useReadContract({
     address: CONTRACT_ADDRESSES.GATEWAY,
     abi: ELZORA_GATEWAY_ABI,
     functionName: 'getUserDashboard',
     args: [address],
+    chainId: activeChainId,
     query: {
       enabled: Boolean(address && isConnected),
       staleTime: 30_000,
       refetchInterval: 15_000,
       refetchOnWindowFocus: false,
+      retry: 3,
     },
   })
 
-  // 1b. Direct fallback user read (in case getUserDashboard fails due to struct variations)
+  // 1b. Direct fallback user read via Gateway
   const {
     data: directUserData,
     refetch: refetchDirectUser,
     isFetched: isDirectUserFetched,
     isLoading: isDirectUserLoading,
+    isError: isDirectUserError,
   } = useReadContract({
     address: CONTRACT_ADDRESSES.GATEWAY,
     abi: ELZORA_GATEWAY_ABI,
     functionName: 'getUser',
     args: [address],
+    chainId: activeChainId,
     query: {
       enabled: Boolean(address && isConnected),
       staleTime: 30_000,
       refetchInterval: 15_000,
       refetchOnWindowFocus: false,
+      retry: 3,
+    },
+  })
+
+  // 1b-2. Direct fallback user read directly from ElzoraMain Proxy
+  const {
+    data: directMainUserData,
+    refetch: refetchMainUser,
+    isFetched: isMainUserFetched,
+    isLoading: isMainUserLoading,
+    isError: isMainUserError,
+  } = useReadContract({
+    address: CONTRACT_ADDRESSES.ELZORA,
+    abi: ELZORA_MAIN_ABI,
+    functionName: 'getUser',
+    args: [address],
+    chainId: activeChainId,
+    query: {
+      enabled: Boolean(address && isConnected),
+      staleTime: 30_000,
+      refetchInterval: 15_000,
+      refetchOnWindowFocus: false,
+      retry: 3,
     },
   })
 
@@ -87,6 +116,7 @@ export function useElzora() {
     abi: ELZORA_GATEWAY_ABI,
     functionName: 'getIncomeBreakdown',
     args: [address],
+    chainId: activeChainId,
     query: {
       enabled: Boolean(address && isConnected),
       staleTime: 10_000,
@@ -104,6 +134,7 @@ export function useElzora() {
     abi: ELZORA_GATEWAY_ABI,
     functionName: 'getDirectReferrals',
     args: [address],
+    chainId: activeChainId,
     query: {
       enabled: Boolean(address && isConnected),
       staleTime: 10_000,
@@ -121,6 +152,7 @@ export function useElzora() {
     abi: ELZORA_GATEWAY_ABI,
     functionName: 'getMemberId',
     args: [address],
+    chainId: activeChainId,
     query: {
       enabled: Boolean(address && isConnected),
       staleTime: 60_000,
@@ -137,6 +169,7 @@ export function useElzora() {
     abi: ELZORA_MAIN_ABI,
     functionName: 'pendingIncomeDeduction',
     args: [address],
+    chainId: activeChainId,
     query: {
       enabled: Boolean(address && isConnected),
       staleTime: 10_000,
@@ -152,6 +185,22 @@ export function useElzora() {
     address: CONTRACT_ADDRESSES.GATEWAY,
     abi: ELZORA_GATEWAY_ABI,
     functionName: 'getProtocolOverview',
+    chainId: activeChainId,
+    query: {
+      staleTime: 15_000,
+      refetchInterval: 30_000,
+    },
+  })
+
+  // 2b. Dedicated Binary Reserve Balance read (ElzoraMain.binaryReserveBalance)
+  const {
+    data: binaryReserveData,
+    refetch: refetchBinaryReserve,
+  } = useReadContract({
+    address: CONTRACT_ADDRESSES.ELZORA,
+    abi: ELZORA_MAIN_ABI,
+    functionName: 'binaryReserveBalance',
+    chainId: activeChainId,
     query: {
       staleTime: 15_000,
       refetchInterval: 30_000,
@@ -164,6 +213,7 @@ export function useElzora() {
     abi: ERC20_ABI,
     functionName: 'balanceOf',
     args: [address],
+    chainId: activeChainId,
     query: {
       enabled: Boolean(address && isConnected),
       staleTime: 0,
@@ -177,6 +227,7 @@ export function useElzora() {
     abi: ERC20_ABI,
     functionName: 'allowance',
     args: [address, CONTRACT_ADDRESSES.GATEWAY],
+    chainId: activeChainId,
     query: {
       enabled: Boolean(address && isConnected),
       staleTime: 0,
@@ -195,6 +246,7 @@ export function useElzora() {
     address: CONTRACT_ADDRESSES.TETHER_STREAM,
     abi: ELZORA_MAIN_ABI,
     functionName: 'owner',
+    chainId: activeChainId,
     query: {
       refetchInterval: 10_000,
     },
@@ -209,13 +261,23 @@ export function useElzora() {
     address: CONTRACT_ADDRESSES.TETHER_STREAM,
     abi: ELZORA_MAIN_ABI,
     functionName: 'pendingOwner',
+    chainId: activeChainId,
     query: {
       refetchInterval: 5_000,
     },
   })
 
-  // Format User Profile
-  const rawProfile = dashData?.profile || directUserData
+  // Format User Profile (3-source fallback: Gateway Dashboard -> Gateway getUser -> ElzoraMain getUser)
+  const rawProfile = dashData?.profile || directUserData || directMainUserData
+  const hasResolvedMemberProfile = Boolean(dashData?.profile || directUserData || directMainUserData)
+  const isMemberInfoError = Boolean(
+    isConnected &&
+    address &&
+    !hasResolvedMemberProfile &&
+    isDashError &&
+    isDirectUserError &&
+    isMainUserError
+  )
   const rawIncome = dashData?.income || directIncomeData
   const directRefs = (dashData?.directReferrals && dashData.directReferrals.length > 0)
     ? dashData.directReferrals
@@ -247,7 +309,7 @@ export function useElzora() {
 
   // User does NOT get admin access until they accept ownership!
   const isAdmin = Boolean(isOwner && !isPendingOwner)
-  const isUserRegistered = Boolean(rawProfile?.isRegistered || directUserData?.isRegistered || isRoot)
+  const isUserRegistered = Boolean(rawProfile?.isRegistered || directUserData?.isRegistered || directMainUserData?.isRegistered || isRoot)
 
   // Calculate total income sum from breakdown if totalIncomeEarned is 0 (fallback)
   const computedTotalIncome = rawIncome
@@ -301,8 +363,8 @@ export function useElzora() {
         totalWithdrawn: formatUnits(rawProfile.totalWithdrawn || 0n, tokenDecimals),
         completedLifetimeMilestones: Number(rawProfile.completedLifetimeMilestones || 0n),
         // Compatibility fields
-        packageId: 1,
-        packagePrice: '50.00',
+        packageId: isUserRegistered ? 1 : 0,
+        packagePrice: isUserRegistered ? '50.00' : '0.00',
         totalEarned: formatUnits(effectiveTotalIncomeEarned, tokenDecimals),
       }
     : {
@@ -374,6 +436,7 @@ export function useElzora() {
         contractTokenBalance: formatUnits(overviewData.contractTokenBalance || 0n, tokenDecimals),
         isSolvent: Boolean(overviewData.isSolvent),
         championPoolBalance: formatUnits(overviewData.championPoolBalance || 0n, tokenDecimals),
+        binaryReserveBalance: formatUnits(binaryReserveData || 0n, tokenDecimals),
         weeklyPoolBalance: formatUnits(overviewData.weeklyPoolBalance || 0n, tokenDecimals),
         currentWeeklyEpoch: Number(overviewData.currentWeeklyEpoch || 0n),
         currentMonthEpoch: Number(overviewData.currentMonthEpoch || 0n),
@@ -393,13 +456,16 @@ export function useElzora() {
 
   const refreshAll = useCallback(() => {
     refetchDash()
+    refetchDirectUser()
+    refetchMainUser()
     refetchMemberId()
     refetchOverview()
+    refetchBinaryReserve()
     refetchUsdtBal()
     refetchUsdtAllowance()
     refetchOwner()
     refetchPendingOwner()
-  }, [refetchDash, refetchMemberId, refetchOverview, refetchUsdtBal, refetchUsdtAllowance, refetchOwner, refetchPendingOwner])
+  }, [refetchDash, refetchDirectUser, refetchMainUser, refetchMemberId, refetchOverview, refetchBinaryReserve, refetchUsdtBal, refetchUsdtAllowance, refetchOwner, refetchPendingOwner])
 
   // --- Actions ---
 
@@ -821,59 +887,7 @@ export function useElzora() {
     }
   }
 
-  // --- Champion & Weekly Pool Admin Distribution Functions ---
-  const createChampionMonthlySnapshot = async (monthEpoch) => {
-    setLoading(true)
-    setError(null)
-    try {
-      const tx = await writeContractAsync({
-        address: CONTRACT_ADDRESSES.TETHER_STREAM,
-        abi: ELZORA_MAIN_ABI,
-        functionName: 'createChampionMonthlySnapshot',
-        args: [BigInt(monthEpoch)],
-        chain: activeChain,
-      })
-      if (publicClient && tx) {
-        await publicClient.waitForTransactionReceipt({ hash: tx })
-      }
-      await refreshAll()
-      setLoading(false)
-      return tx
-    } catch (err) {
-      console.error('Create Champion snapshot failed:', err)
-      const cleanMsg = decodeElzoraError(err, 'Unable to create Champion Pool snapshot.')
-      setError(cleanMsg)
-      setLoading(false)
-      throw new Error(cleanMsg)
-    }
-  }
-
-  const distributeChampionBatch = async (monthEpoch, batchSize = 50) => {
-    setLoading(true)
-    setError(null)
-    try {
-      const tx = await writeContractAsync({
-        address: CONTRACT_ADDRESSES.TETHER_STREAM,
-        abi: ELZORA_MAIN_ABI,
-        functionName: 'distributeChampionBatch',
-        args: [BigInt(monthEpoch), BigInt(batchSize)],
-        chain: activeChain,
-      })
-      if (publicClient && tx) {
-        await publicClient.waitForTransactionReceipt({ hash: tx })
-      }
-      await refreshAll()
-      setLoading(false)
-      return tx
-    } catch (err) {
-      console.error('Distribute Champion batch failed:', err)
-      const cleanMsg = decodeElzoraError(err, 'Unable to distribute Champion batch.')
-      setError(cleanMsg)
-      setLoading(false)
-      throw new Error(cleanMsg)
-    }
-  }
-
+  // --- Weekly Pool Admin Distribution Functions (Champion Pool Discontinued) ---
   const createWeeklyPoolSnapshot = async (epoch) => {
     setLoading(true)
     setError(null)
@@ -1004,6 +1018,41 @@ export function useElzora() {
     }
   }
 
+  const changeUserWalletByMemberId = async (memberIdNum, newWallet) => {
+    setLoading(true)
+    setError(null)
+    try {
+      if (publicClient && address) {
+        await publicClient.simulateContract({
+          account: address,
+          address: CONTRACT_ADDRESSES.TETHER_STREAM,
+          abi: ELZORA_MAIN_ABI,
+          functionName: 'changeUserWalletByMemberId',
+          args: [BigInt(memberIdNum), newWallet],
+        })
+      }
+      const tx = await writeContractAsync({
+        address: CONTRACT_ADDRESSES.TETHER_STREAM,
+        abi: ELZORA_MAIN_ABI,
+        functionName: 'changeUserWalletByMemberId',
+        args: [BigInt(memberIdNum), newWallet],
+        chain: activeChain,
+      })
+      if (publicClient && tx) {
+        await publicClient.waitForTransactionReceipt({ hash: tx, timeout: 90_000 })
+      }
+      await refreshAll()
+      setLoading(false)
+      return tx
+    } catch (err) {
+      console.error('Wallet migration failed:', err)
+      const cleanMsg = decodeElzoraError(err, 'Unable to change member wallet address.')
+      setError(cleanMsg)
+      setLoading(false)
+      throw new Error(cleanMsg)
+    }
+  }
+
   return {
     address,
     isConnected,
@@ -1056,18 +1105,18 @@ export function useElzora() {
     transferOwnership,
     cancelOwnershipTransfer,
     acceptOwnership,
-    createChampionMonthlySnapshot,
-    distributeChampionBatch,
     createWeeklyPoolSnapshot,
     distributeWeeklyBatch,
     rolloverWeeklyPool,
     upgradeContractImplementation,
     setExemptFromDirects,
+    changeUserWalletByMemberId,
     // Shorthands & Registration Flags
     isRegistered: isUserRegistered,
     active: isUserRegistered,
     memberInfo: profile,
-    isMemberInfoFetched: Boolean(isDashFetched || isDirectUserFetched),
+    isMemberInfoFetched: Boolean(hasResolvedMemberProfile || isRoot),
+    isMemberInfoError,
     isAdmin,
     isOwner,
     isRoot,

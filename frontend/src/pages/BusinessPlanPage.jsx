@@ -59,21 +59,12 @@ export function BusinessPlanPage() {
     },
     {
       title: 'Binary Matching Pool',
-      pct: '20%',
-      amount: '$10.00',
+      pct: '26%',
+      amount: '$13.00',
       color: '#4ade80',
       icon: GitCommit,
-      desc: '$2.00 per 1:1 matched binary pair. Unmatched volume carries forward perpetually with dynamic daily caps scaling by rank.',
-      tag: '20% 1:1 Pairs',
-    },
-    {
-      title: 'Champion Royalty Pool',
-      pct: '6%',
-      amount: '$3.00',
-      color: '#fbbf24',
-      icon: Crown,
-      desc: 'Lifetime royalty dividend pool sharing 6% of entire global turnover among top leaders who achieve direct sponsorship qualification.',
-      tag: '6% Monthly Turnover',
+      desc: '$4.00 per 1:1 matched binary pair (25 pairs/day cap = $100/day). Unmatched volume carries forward perpetually with missed-income reserve backing.',
+      tag: '26% Reserve · $4/Pair',
     },
     {
       title: 'Weekly Performance Pool',
@@ -248,8 +239,7 @@ export function BusinessPlanPage() {
               { label: 'Direct Sponsor', pct: '20%', usd: '$10.00', color: '#c084fc' },
               { label: '20 Levels Affiliate', pct: '14%', usd: '$7.00', color: '#38bdf8' },
               { label: '8 Club Matrices', pct: '24%', usd: '$12.00', color: '#a855f7' },
-              { label: 'Binary Matching', pct: '20%', usd: '$10.00', color: '#4ade80' },
-              { label: 'Champion Royalty', pct: '6%', usd: '$3.00', color: '#fbbf24' },
+              { label: 'Binary Matching', pct: '26%', usd: '$13.00', color: '#4ade80' },
               { label: 'Weekly Rewards', pct: '6%', usd: '$3.00', color: '#ec4899' },
               { label: '27 Milestones', pct: '10%', usd: '$5.00', color: '#f97316' },
             ].map((item, idx) => (
@@ -384,7 +374,7 @@ export function BusinessPlanPage() {
                 <b>Carry Forward:</b> Unmatched volume on your power leg never flushes; it carries forward perpetually.
               </li>
               <li>
-                <b>Dynamic Daily Capping:</b> Scales up as you advance through the 8 Club Matrices (from $10/day up to $1,000+/day).
+                <b>Daily Capping & Reserve:</b> Capped at 25 matched pairs per day ($100.00/day max), backed by $13/activation plus missed-income Binary Reserve.
               </li>
             </ul>
           </div>
@@ -489,7 +479,7 @@ export function BusinessPlanPage() {
             </div>
             <ul style={{ margin: 0, paddingLeft: 18, color: '#cbd5e1', fontSize: '0.84rem', lineHeight: 1.7 }}>
               <li><strong>Activation & Gas Fees:</strong> Core registration requires $50.00 BEP-20 USDT (optional $25.00 USDT for manual Global Club entry) plus standard BNB Smart Chain network gas (~$0.10 BNB).</li>
-              <li><strong>Eligibility Rules:</strong> Binary matching payouts require at least 1 active Left direct and 1 active Right direct referral; Champion & Weekly pools require their respective direct referral thresholds.</li>
+              <li><strong>Eligibility Rules:</strong> Binary matching payouts require at least 1 active Left direct and 1 active Right direct referral; Weekly Performance Pool requires 3 weekly direct referrals.</li>
               <li><strong>Protocol Risk Notice:</strong> Participation depends on real network activity and on-chain smart contract execution. There are no guaranteed returns or passive-income promises; verify your sponsor address before confirming any irreversible blockchain transaction.</li>
             </ul>
           </div>

@@ -6,8 +6,10 @@ import { bsc, bscTestnet } from 'viem/chains'
 import BackgroundCanvas from '../components/BackgroundCanvas'
 import { getContractAddresses, getRpcUrl, getTokenDecimals, ELZORA_GATEWAY_ABI, ELZORA_MAIN_ABI } from '../web3/contracts'
 import { useWalletAuth } from '../hooks/useWalletAuth'
-import { TreeZoomControls } from '../components/TreeZoomControls'
+import { TreePanZoomViewport } from '../components/TreeZoomControls'
 import { AffiliateMatrixGenealogy } from '../components/AffiliateMatrixGenealogy'
+import { SingleLegTreePanel } from '../components/SingleLegTreePanel'
+import { CascadingClubMatrixView } from '../components/CascadingClubMatrixView'
 import {
   Search,
   User,
@@ -380,12 +382,12 @@ export function UserLookupPage() {
                 args: [BigInt(eid)],
               })
               detailedEntries.push({
-                entryId: eid,
-                user: info.userAddress,
-                entryTime: Number(info.entryTime || 0n),
-                cycles: Number(info.cyclesCompleted || 0n),
-                status: Number(info.status || 0),
-                position: Number(info.position || 0),
+                entryId: Number(info.entryId ?? eid),
+                user: info.user,
+                isReentry: Boolean(info.isReentry),
+                originalEntryId: Number(info.originalEntryId ?? eid),
+                isCompleted: Boolean(info.isCompleted),
+                cycleTimestamp: Number(info.cycleTimestamp || 0n),
               })
             } catch (err) {}
           }
@@ -1141,8 +1143,8 @@ export function UserLookupPage() {
                   {
                     id: 4,
                     title: '4. Binary Matching',
-                    pct: '$2 / Pair',
-                    desc: '2:1 / 1:2 first pair, then 1:1',
+                    pct: '$4 / Pair',
+                    desc: '26% reserve · max 25 pairs/day ($100)',
                     amount: dashboard.incomeBreakdown.matchingIncome,
                     color: '#4ade80',
                     icon: Split,
@@ -1150,8 +1152,8 @@ export function UserLookupPage() {
                   {
                     id: 5,
                     title: '5. Champion Club',
-                    pct: '6% ($3/reg)',
-                    desc: 'Monthly batched turnover pool',
+                    pct: 'Historical',
+                    desc: 'Previous earned payouts (Pool Closed)',
                     amount: dashboard.incomeBreakdown.championIncome,
                     color: '#fbbf24',
                     icon: Crown,
@@ -1311,7 +1313,7 @@ export function UserLookupPage() {
                       BINARY MATCHING STATUS
                     </span>
                   </div>
-                  <span style={{ fontSize: '0.74rem', color: '#38bdf8', fontWeight: 700 }}>$2.00 / Matched Pair</span>
+                  <span style={{ fontSize: '0.74rem', color: '#38bdf8', fontWeight: 700 }}>$4.00 / Matched Pair</span>
                 </div>
 
                 <div style={{ fontSize: '1.25rem', fontWeight: 900, color: isBinaryMatchingQualified ? '#4ade80' : '#fbbf24', marginBottom: 6 }}>
@@ -1325,17 +1327,20 @@ export function UserLookupPage() {
                   </div>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: '0.7rem', color: 'var(--muted)' }}>Matched Pairs</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#c084fc' }}>{(Number(dashboard.incomeBreakdown.matchingIncome || 0) / 2).toFixed(0)} <span style={{ fontSize: '0.72rem' }}>Pairs</span></div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#c084fc' }}>
+                      {Math.max(0, Math.min(Number(dashboard.leftTeamCount || 0) - Number(dashboard.leftCarryVolume || 0), Number(dashboard.rightTeamCount || 0) - Number(dashboard.rightCarryVolume || 0)))}{' '}
+                      <span style={{ fontSize: '0.72rem' }}>Pairs</span>
+                    </div>
                   </div>
                 </div>
 
                 <p style={{ margin: '0 0 10px', fontSize: '0.74rem', color: 'var(--muted)', lineHeight: 1.4 }}>
-                  Rule: 1:1 dual-team pair matching ($2.00 per matched pair). Daily cap: 50 pairs ($100/day). Requires min 1 Left Direct & 1 Right Direct.
+                  Rule: 1:1 dual-team pair matching ($4.00 per matched pair). Daily cap: 25 pairs ($100/day). Requires min 1 Left Direct & 1 Right Direct.
                 </p>
 
                 <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 10, display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', color: 'var(--muted)' }}>
                   <span>Today Matched Pairs:</span>
-                  <b style={{ color: '#fff' }}>{dashboard.todayMatchingPairs} / 50 Max Daily</b>
+                  <b style={{ color: '#fff' }}>{dashboard.todayMatchingPairs} / 25 Max Daily</b>
                 </div>
 
                 {Number(dashboard.pendingDeduction || 0) > 0 && (
@@ -1346,73 +1351,8 @@ export function UserLookupPage() {
               </div>
             </div>
 
-            {/* 4. CHAMPION & WEEKLY CLUBS & SINGLE LEG STATUS */}
+            {/* 4. WEEKLY CLUB & SINGLE LEG STATUS */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 18 }}>
-              {/* Champion Club Card */}
-              <div
-                className="glass-card"
-                style={{
-                  padding: '24px',
-                  borderRadius: 22,
-                  border: '1px solid rgba(251, 191, 36, 0.3)',
-                  background: 'linear-gradient(135deg, rgba(251, 191, 36, 0.05) 0%, rgba(11, 15, 36, 0.95) 100%)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <Crown size={22} color="#fbbf24" />
-                    <div>
-                      <h4 style={{ margin: 0, fontSize: '1.1rem', color: '#fff', fontWeight: 800 }}>
-                        Champion Club (Monthly Pool)
-                      </h4>
-                      <span style={{ fontSize: '0.72rem', color: '#fbbf24', fontWeight: 700 }}>6% Company Turnover Pool</span>
-                    </div>
-                  </div>
-                  <span
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: 12,
-                      fontSize: '0.72rem',
-                      fontWeight: 800,
-                      background: dashboard.isChampionEligible ? 'rgba(0, 255, 136, 0.15)' : 'rgba(251, 191, 36, 0.15)',
-                      color: dashboard.isChampionEligible ? '#00ff88' : '#fbbf24',
-                      border: `1px solid ${dashboard.isChampionEligible ? 'rgba(0, 255, 136, 0.3)' : 'rgba(251, 191, 36, 0.3)'}`,
-                    }}
-                  >
-                    {dashboard.isChampionEligible ? 'Qualified (Active) ✅' : 'In Progress ⏳'}
-                  </span>
-                </div>
-
-                <div style={{ background: 'rgba(0,0,0,0.3)', padding: 14, borderRadius: 14, border: '1px solid rgba(255,255,255,0.06)', marginBottom: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: 6 }}>
-                    <span style={{ color: 'var(--muted)' }}>Direct Referrals Requirement:</span>
-                    <b style={{ color: '#fff' }}>{dashboard.directCount} / 30 Directs</b>
-                  </div>
-                  {/* Progress Bar */}
-                  <div style={{ width: '100%', height: 6, borderRadius: 4, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
-                    <div
-                      style={{
-                        width: `${Math.min(100, (dashboard.directCount / 30) * 100)}%`,
-                        height: '100%',
-                        background: 'linear-gradient(90deg, #fbbf24, #f59e0b)',
-                        borderRadius: 4,
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px 12px', borderRadius: 12 }}>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--muted)', display: 'block' }}>Received Champion Income</span>
-                    <b style={{ fontSize: '1.1rem', color: '#fbbf24' }}>${Number(dashboard.incomeBreakdown.championIncome).toFixed(2)} USDT</b>
-                  </div>
-                  <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px 12px', borderRadius: 12 }}>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--muted)', display: 'block' }}>Pending Snapshot Reward</span>
-                    <b style={{ fontSize: '1.1rem', color: '#00ff88' }}>${Number(dashboard.pendingChampionReward).toFixed(2)} USDT</b>
-                  </div>
-                </div>
-              </div>
-
               {/* Weekly Performance Pool Card */}
               <div
                 className="glass-card"
@@ -1630,6 +1570,25 @@ export function UserLookupPage() {
                   >
                     <GitCommit size={14} /> Single Leg Global Tree ({singleLegData.entries.length})
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTreeTab('club_matrix')}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: 10,
+                      border: 'none',
+                      background: activeTreeTab === 'club_matrix' ? 'linear-gradient(135deg, #f59e0b, #d946ef)' : 'transparent',
+                      color: activeTreeTab === 'club_matrix' ? '#fff' : 'var(--muted)',
+                      fontWeight: 800,
+                      fontSize: '0.8rem',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Crown size={14} /> 8-Rank Global Pools
+                  </button>
                 </div>
               </div>
 
@@ -1721,22 +1680,22 @@ export function UserLookupPage() {
 
               {/* VIEW B: BINARY TREE PLACEMENT MINI-EXPLORER */}
               {activeTreeTab === 'binary' && (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '10px 0', position: 'relative', overflowX: 'auto', width: '100%' }}>
-                  {/* Floating Zoom Controls */}
-                  <div style={{ alignSelf: 'flex-end', zIndex: 10 }}>
-                    <TreeZoomControls zoom={treeZoom} setZoom={setTreeZoom} min={0.3} max={1.6} step={0.1} />
-                  </div>
-
+                <TreePanZoomViewport
+                  zoom={treeZoom}
+                  setZoom={setTreeZoom}
+                  min={0.3}
+                  max={1.6}
+                  step={0.1}
+                  minHeight={360}
+                  contentKey={`lookup-bin-${dashboard.userAddress}`}
+                >
                   <div
                     style={{
-                      transform: `scale(${treeZoom})`,
-                      transformOrigin: 'top center',
-                      transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                      width: '100%',
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
                       gap: 20,
+                      minWidth: 700,
                     }}
                   >
                     {/* Top Node (Inspected Member) */}
@@ -1922,8 +1881,8 @@ export function UserLookupPage() {
                     </div>
                   </div>
                 </div>
-              </div>
-            )}
+                </TreePanZoomViewport>
+              )}
 
             {/* VIEW C: 20-LEVEL AFFILIATE MATRIX TREE VIEW */}
             {activeTreeTab === 'affiliate' && (
@@ -1937,200 +1896,29 @@ export function UserLookupPage() {
 
             {/* VIEW D: SINGLE LEG GLOBAL CLUB TREE VIEW */}
             {activeTreeTab === 'single_leg' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 10 }}>
-                {/* Single Leg Stats Overview */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-                  <div style={{ padding: '16px 20px', borderRadius: 16, background: 'rgba(6, 182, 212, 0.1)', border: '1px solid rgba(6, 182, 212, 0.3)' }}>
-                    <div style={{ fontSize: '0.72rem', color: '#06b6d4', fontWeight: 800, textTransform: 'uppercase' }}>Member Queue Entries</div>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#fff', marginTop: 4 }}>
-                      {singleLegData.entries.length} Entries
-                    </div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--muted)', marginTop: 4 }}>Total spots in global 1-to-2 queue</div>
-                  </div>
+              <div style={{ marginTop: 10 }}>
+                <SingleLegTreePanel targetAddress={dashboard.address} />
+              </div>
+            )}
 
-                  <div style={{ padding: '16px 20px', borderRadius: 16, background: 'rgba(74, 222, 128, 0.1)', border: '1px solid rgba(74, 222, 128, 0.3)' }}>
-                    <div style={{ fontSize: '0.72rem', color: '#4ade80', fontWeight: 800, textTransform: 'uppercase' }}>Cycles Completed</div>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#4ade80', marginTop: 4 }}>
-                      {singleLegData.totalCycles} Cycles
-                    </div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--muted)', marginTop: 4 }}>
-                      Earned: ${(singleLegData.totalCycles * 25).toFixed(2)} USDT ($25/cycle)
-                    </div>
-                  </div>
-
-                  <div style={{ padding: '16px 20px', borderRadius: 16, background: 'rgba(251, 191, 36, 0.1)', border: '1px solid rgba(251, 191, 36, 0.3)' }}>
-                    <div style={{ fontSize: '0.72rem', color: '#fbbf24', fontWeight: 800, textTransform: 'uppercase' }}>Current Queue Head</div>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#fbbf24', marginTop: 4 }}>
-                      Entry #{singleLegData.queueHead}
-                    </div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--muted)', marginTop: 4 }}>Next entry paying $25 USDT</div>
-                  </div>
-
-                  <div style={{ padding: '16px 20px', borderRadius: 16, background: 'rgba(139, 92, 246, 0.1)', border: '1px solid rgba(139, 92, 246, 0.3)' }}>
-                    <div style={{ fontSize: '0.72rem', color: '#c084fc', fontWeight: 800, textTransform: 'uppercase' }}>Total Global Entries</div>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#c084fc', marginTop: 4 }}>
-                      {singleLegData.totalEntries} Entries
-                    </div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--muted)', marginTop: 4 }}>Autonomous 1-leg global system</div>
-                  </div>
-                </div>
-
-                {/* Single Leg Queue Entries Table/Cards */}
-                {singleLegData.entries.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '40px 20px', background: 'rgba(255,255,255,0.02)', borderRadius: 16, border: '1px solid rgba(255,255,255,0.06)' }}>
-                    <GitCommit size={36} color="var(--muted)" style={{ margin: '0 auto 12px', opacity: 0.6 }} />
-                    <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#fff' }}>No Active Single Leg Entries For This Account</div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--muted)', marginTop: 6, maxWidth: 480, margin: '6px auto 0' }}>
-                      Members automatically enter the Single Leg Global Club ($25 USDT) upon hitting qualifying milestones or direct purchase.
-                    </div>
-                  </div>
-                ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
-                    {singleLegData.entries.map((entry) => {
-                      const isAhead = entry.entryId < singleLegData.queueHead
-                      const isAtHead = entry.entryId === singleLegData.queueHead
-                      const distance = entry.entryId - singleLegData.queueHead
-
-                      return (
-                        <div
-                          key={entry.entryId}
-                          style={{
-                            background: isAtHead
-                              ? 'linear-gradient(135deg, rgba(74, 222, 128, 0.15), rgba(16, 185, 129, 0.05))'
-                              : 'rgba(255,255,255,0.03)',
-                            padding: '16px 18px',
-                            borderRadius: 16,
-                            border: isAtHead
-                              ? '1px solid #4ade80'
-                              : isAhead
-                              ? '1px solid rgba(74, 222, 128, 0.3)'
-                              : '1px solid rgba(255,255,255,0.08)',
-                          }}
-                        >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                            <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#fff' }}>
-                              Entry #{entry.entryId}
-                            </span>
-                            <span
-                              style={{
-                                fontSize: '0.7rem',
-                                padding: '2px 8px',
-                                borderRadius: 8,
-                                fontWeight: 800,
-                                background: isAtHead
-                                  ? '#4ade80'
-                                  : isAhead
-                                  ? 'rgba(74, 222, 128, 0.2)'
-                                  : 'rgba(6, 182, 212, 0.2)',
-                                color: isAtHead ? '#000' : isAhead ? '#4ade80' : '#06b6d4',
-                              }}
-                            >
-                              {isAtHead ? 'CURRENT PAYOUT 🏆' : isAhead ? 'CYCLED ✅' : `${distance} Spots Away ⏳`}
-                            </span>
-                          </div>
-
-                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: '0.74rem', color: 'var(--muted)', marginBottom: 8 }}>
-                            <div>
-                              <span>Cycles Done:</span> <b style={{ color: '#fff' }}>{entry.cycles}</b>
-                            </div>
-                            <div style={{ textAlign: 'right' }}>
-                              <span>Payout:</span> <b style={{ color: '#00ff88' }}>$25.00 USDT</b>
-                            </div>
-                          </div>
-
-                          <div style={{ fontSize: '0.7rem', color: 'var(--muted)', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 8 }}>
-                            Auto Re-entry Spot Generated on Cycle Completion
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
+            {/* VIEW E: 8-RANK GLOBAL POOL TREE VIEW */}
+            {activeTreeTab === 'club_matrix' && (
+              <div style={{ marginTop: 10 }}>
+                <CascadingClubMatrixView
+                  targetAddress={dashboard.userAddress}
+                  title="8-Rank Global Pool Trees & Approx System IDs Needed"
+                />
               </div>
             )}
             </div>
 
-            {/* 6. 8 CLUB RANKS PROGRESSION MATRIX */}
-            <div
-              className="glass-card"
-              style={{
-                padding: '24px 28px',
-                borderRadius: 24,
-                border: '1px solid rgba(255, 215, 0, 0.2)',
-                background: 'rgba(11, 15, 36, 0.9)',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <Crown size={22} color="#ffd700" />
-                  <h3 style={{ margin: 0, fontSize: '1.25rem', color: '#fff', fontWeight: 800 }}>
-                    8-Rank Cascading Club Matrix Status
-                  </h3>
-                </div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
-                  Current Rank: <b style={{ color: '#ffd700' }}>Rank #{dashboard.currentRank} ({dashboard.rankName})</b>
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
-                {RANK_CONFIGS.map((rc) => {
-                  const isCurrent = dashboard.currentRank === rc.id
-                  const isPassed = dashboard.currentRank > rc.id
-                  const isLocked = dashboard.currentRank < rc.id
-
-                  return (
-                    <div
-                      key={rc.id}
-                      style={{
-                        padding: '16px 18px',
-                        borderRadius: 16,
-                        background: isCurrent
-                          ? rc.bg
-                          : isPassed
-                          ? 'rgba(0, 255, 136, 0.04)'
-                          : 'rgba(255, 255, 255, 0.02)',
-                        border: isCurrent
-                          ? `2px solid ${rc.color}`
-                          : isPassed
-                          ? '1px solid rgba(0, 255, 136, 0.25)'
-                          : '1px solid rgba(255, 255, 255, 0.05)',
-                        position: 'relative',
-                        boxShadow: isCurrent ? `0 0 20px ${rc.bg}` : 'none',
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                        <span style={{ fontSize: '0.88rem', fontWeight: 900, color: isCurrent ? rc.color : isPassed ? '#00ff88' : '#fff' }}>
-                          Rank #{rc.id}: {rc.name}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: '0.7rem',
-                            padding: '2px 8px',
-                            borderRadius: 8,
-                            fontWeight: 800,
-                            background: isCurrent ? rc.color : isPassed ? 'rgba(0, 255, 136, 0.2)' : 'rgba(255, 255, 255, 0.06)',
-                            color: isCurrent ? '#000' : isPassed ? '#00ff88' : 'var(--muted)',
-                          }}
-                        >
-                          {isCurrent ? 'ACTIVE NOW' : isPassed ? 'COMPLETED ✅' : 'LOCKED 🔒'}
-                        </span>
-                      </div>
-
-                      <div style={{ fontSize: '0.74rem', color: 'var(--muted)', marginBottom: 8 }}>
-                        Requirement: <b style={{ color: '#fff' }}>{rc.members} Personal Team Members</b>
-                      </div>
-
-                      <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 8, display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem' }}>
-                        <span style={{ color: 'var(--muted)' }}>Net Profit:</span>
-                        <b style={{ color: isPassed || isCurrent ? '#00ff88' : 'var(--muted)', fontWeight: 800 }}>
-                          ${rc.net.toLocaleString()} USDT
-                        </b>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
+            {/* 6. 8-RANK GLOBAL POOL MATRIX STATUS */}
+            {activeTreeTab !== 'club_matrix' && (
+              <CascadingClubMatrixView
+                targetAddress={dashboard.userAddress}
+                title="8-Rank Global Pool Matrix & Genealogy"
+              />
+            )}
 
             {/* 7. LIFETIME MILESTONES SUMMARY */}
             <div

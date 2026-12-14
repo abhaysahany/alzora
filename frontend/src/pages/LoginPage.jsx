@@ -8,13 +8,14 @@ import { useWalletAuth, closeWeb3Modal } from '../hooks/useWalletAuth'
 import { useAventraContracts } from '../hooks/useAventraContracts'
 import { getStoredReferral } from '../utils/referral'
 import { formatErrorMessage } from '../utils/errorMessages'
-import { Shield, Lock, Cpu, CheckCircle, Loader2, Search, ArrowRight, Crown, ShieldCheck } from 'lucide-react'
+import { Shield, Lock, Cpu, CheckCircle, Loader2, Search, ArrowRight, Crown, ShieldCheck, AlertCircle, RefreshCw } from 'lucide-react'
 
 export function LoginPage() {
   const { isAuthenticated, address } = useWalletAuth()
   const {
     memberInfo,
     isMemberInfoFetched,
+    isMemberInfoError,
     isAdmin,
     isOperator,
     isPendingOwner,
@@ -43,7 +44,9 @@ export function LoginPage() {
     }
 
     // Must wait until member info AND ownership queries have completely finished on-chain!
+    // Never redirect to /register if on-chain member reads failed due to RPC/network error.
     if (
+      isMemberInfoError ||
       !isMemberInfoFetched ||
       !isPendingOwnerFetched ||
       !isOwnerFetched ||
@@ -82,6 +85,7 @@ export function LoginPage() {
     isAuthenticated,
     address,
     isMemberInfoFetched,
+    isMemberInfoError,
     isOwnerFetched,
     isPendingOwnerFetched,
     isOwnerLoading,
@@ -181,10 +185,48 @@ export function LoginPage() {
           </div>
 
           {/* WALLET CONNECTED STATUS & VERIFYING STATE */}
-          {isAuthenticated && (!isPendingOwnerFetched || isPendingOwnerLoading) && (
+          {isAuthenticated && isMemberInfoError && (
+            <div
+              className="glass-card"
+              style={{
+                margin: '16px 0',
+                padding: 18,
+                borderRadius: 16,
+                background: 'rgba(255, 77, 77, 0.12)',
+                border: '1px solid rgba(255, 77, 77, 0.45)',
+                textAlign: 'left',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#ff6b6b', fontWeight: 700, marginBottom: 8 }}>
+                <AlertCircle size={18} />
+                <span>Unable to verify registration on BSC Mainnet</span>
+              </div>
+              <p style={{ color: 'var(--muted)', fontSize: '0.84rem', margin: '0 0 12px', lineHeight: 1.5 }}>
+                Network RPC failed to load your on-chain account status. Please ensure your wallet is on <b>BNB Smart Chain Mainnet</b> and retry.
+              </p>
+              <button
+                type="button"
+                onClick={() => (refetchAll || refreshAll)?.()}
+                className="btn btn-primary"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '10px 16px',
+                  borderRadius: 10,
+                  fontSize: '0.86rem',
+                  fontWeight: 700,
+                }}
+              >
+                <RefreshCw size={15} /> Retry Verification
+              </button>
+            </div>
+          )}
+
+          {isAuthenticated && !isMemberInfoError && (!isMemberInfoFetched || !isPendingOwnerFetched || isPendingOwnerLoading) && (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12, margin: '8px 0 16px', borderRadius: 12, background: 'rgba(0, 229, 255, 0.08)', border: '1px solid rgba(0, 229, 255, 0.2)', color: '#00e5ff' }}>
               <Loader2 size={16} className="animate-spin" />
-              <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>Verifying smart contract ownership & permissions...</span>
+              <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>Verifying smart contract registration & permissions...</span>
             </div>
           )}
 

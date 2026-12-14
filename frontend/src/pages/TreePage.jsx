@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useChainId } from 'wagmi'
 import { createPublicClient, http, isAddress } from 'viem'
 import { bsc, bscTestnet } from 'viem/chains'
@@ -37,9 +37,10 @@ import {
   Filter,
   Trophy,
 } from 'lucide-react'
-import { TreeZoomControls } from '../components/TreeZoomControls'
+import { TreePanZoomViewport } from '../components/TreeZoomControls'
 import { CascadingClubMatrixView } from '../components/CascadingClubMatrixView'
 import { AffiliateMatrixGenealogy } from '../components/AffiliateMatrixGenealogy'
+import { SingleLegTreePanel } from '../components/SingleLegTreePanel'
 
 const CLUB_RANKS = [
   'Member',
@@ -70,6 +71,11 @@ export function TreePage() {
   const { address: connectedAddress } = useWalletAuth()
   const { profile: liveProfile } = useTetherStream()
   const chainId = useChainId()
+  const [searchParams] = useSearchParams()
+  const initialTab = searchParams.get('tab')
+  const validInitialTab = ['binary', 'affiliate', 'tree', 'table', 'club', 'single_leg'].includes(initialTab)
+    ? initialTab
+    : 'binary'
   
   // Resolve chain & contracts dynamically with fallback to 97
   const activeChainId = Number(chainId) === 56 ? 56 : 97
@@ -85,7 +91,7 @@ export function TreePage() {
   const [loading, setLoading] = useState(false)
   const [maxDepth, setMaxDepth] = useState(4) // default 4 levels
   const [expandedNodes, setExpandedNodes] = useState({}) // set of expanded user addresses in tree
-  const [activeTab, setActiveTab] = useState('binary') // 'binary', 'tree', 'table', or 'club'
+  const [activeTab, setActiveTab] = useState(validInitialTab) // 'binary', 'affiliate', 'tree', 'table', 'club', or 'single_leg'
   const [binaryZoom, setBinaryZoom] = useState(1)
   const [treeZoom, setTreeZoom] = useState(1)
   const [selectedLevelFilter, setSelectedLevelFilter] = useState('all')
@@ -1401,6 +1407,28 @@ export function TreePage() {
                   <Trophy size={13} />
                   <span>8 Club Matrices</span>
                 </button>
+                <button
+                  onClick={() => {
+                    setAccessError(null)
+                    setActiveTab('single_leg')
+                  }}
+                  style={{
+                    padding: '4px 12px',
+                    borderRadius: 8,
+                    background: activeTab === 'single_leg' ? 'linear-gradient(135deg, #06b6d4, #0284c7)' : 'transparent',
+                    border: 'none',
+                    color: activeTab === 'single_leg' ? '#fff' : '#94a3b8',
+                    fontSize: '0.74rem',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                >
+                  <GitCommit size={13} />
+                  <span>Single Leg Tree ($25)</span>
+                </button>
               </div>
             </div>
           </div>
@@ -1429,7 +1457,7 @@ export function TreePage() {
               </div>
             </div>
           </div>
-        ) : (
+        ) : (activeTab === 'tree' || activeTab === 'table') ? (
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${maxDepth}, 1fr)`, gap: 10 }}>
             {Array.from({ length: maxDepth }, (_, i) => i + 1).map((lvl) => (
               <div
@@ -1464,7 +1492,7 @@ export function TreePage() {
               </div>
             ))}
           </div>
-        )}
+        ) : null}
 
         {/* TAB 0: INTERACTIVE BINARY GENEALOGY TREE VIEW */}
         {activeTab === 'binary' && (
@@ -1473,88 +1501,52 @@ export function TreePage() {
               background: 'linear-gradient(135deg, rgba(16, 23, 60, 0.85) 0%, rgba(10, 14, 38, 0.95) 100%)',
               border: '1px solid rgba(139, 92, 246, 0.35)',
               borderRadius: 20,
-              padding: '24px 20px',
+              padding: '20px',
               boxShadow: '0 10px 30px rgba(0,0,0,0.4)',
               minHeight: 520,
-              overflowX: 'auto',
-              overflowY: 'auto',
               position: 'relative',
             }}
           >
-            {/* Floating Zoom Controls & Depth Toolbar */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: 12,
-                marginBottom: 16,
-                position: 'sticky',
-                top: 0,
-                zIndex: 20,
-                background: 'rgba(11, 15, 36, 0.92)',
-                padding: '10px 16px',
-                borderRadius: 16,
-                border: '1px solid rgba(255,255,255,0.08)',
-                backdropFilter: 'blur(10px)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--muted)', fontWeight: 700 }}>Depth:</span>
-                {[2, 3, 4, 5].map((lvl) => (
-                  <button
-                    key={lvl}
-                    type="button"
-                    onClick={() => setMaxDepth(lvl)}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: 8,
-                      fontSize: '0.76rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      border: maxDepth === lvl ? '1px solid #7c3aed' : '1px solid rgba(255,255,255,0.1)',
-                      background: maxDepth === lvl ? 'rgba(124, 58, 237, 0.3)' : 'rgba(255,255,255,0.04)',
-                      color: maxDepth === lvl ? '#fff' : 'var(--muted)',
-                    }}
-                  >
-                    {lvl} Levels
-                  </button>
-                ))}
-              </div>
-
-              <TreeZoomControls zoom={binaryZoom} setZoom={setBinaryZoom} min={0.3} max={1.6} step={0.1} />
-            </div>
-
             {binaryLoading && !binaryNodesMap[binaryFocusAddress?.toLowerCase()] ? (
               <div style={{ padding: 60, textAlign: 'center', color: 'var(--muted)' }}>
                 <RefreshCw size={28} className="spin" style={{ marginBottom: 12, color: '#c084fc' }} />
                 <div>Loading your binary genealogy tree...</div>
               </div>
             ) : binaryFocusAddress ? (
-              <div
-                style={{
-                  width: '100%',
-                  overflowX: 'auto',
-                  display: 'flex',
-                  justifyContent: 'center',
-                  padding: '10px 20px 40px',
-                }}
+              <TreePanZoomViewport
+                zoom={binaryZoom}
+                setZoom={setBinaryZoom}
+                min={0.3}
+                max={1.6}
+                step={0.1}
+                contentKey={`member-bin-${binaryFocusAddress}-${maxDepth}`}
+                toolbarLeft={
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--muted)', fontWeight: 700 }}>Depth:</span>
+                    {[2, 3, 4, 5].map((lvl) => (
+                      <button
+                        key={lvl}
+                        type="button"
+                        onClick={() => setMaxDepth(lvl)}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: 8,
+                          fontSize: '0.76rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          border: maxDepth === lvl ? '1px solid #7c3aed' : '1px solid rgba(255,255,255,0.1)',
+                          background: maxDepth === lvl ? 'rgba(124, 58, 237, 0.3)' : 'rgba(255,255,255,0.04)',
+                          color: maxDepth === lvl ? '#fff' : 'var(--muted)',
+                        }}
+                      >
+                        {lvl} Levels
+                      </button>
+                    ))}
+                  </div>
+                }
               >
-                <div
-                  style={{
-                    transform: `scale(${binaryZoom})`,
-                    transformOrigin: 'top center',
-                    transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                    minWidth: 'max-content',
-                    display: 'inline-flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                  }}
-                >
-                  {renderBinaryNode(binaryFocusAddress, 'ROOT', 0)}
-                </div>
-              </div>
+                {renderBinaryNode(binaryFocusAddress, 'ROOT', 0)}
+              </TreePanZoomViewport>
             ) : (
               <div style={{ padding: 60, textAlign: 'center', color: 'var(--muted)' }}>
                 Connect your wallet to view your binary tree.
@@ -1570,21 +1562,12 @@ export function TreePage() {
               background: 'linear-gradient(135deg, rgba(16, 23, 60, 0.85) 0%, rgba(10, 14, 38, 0.95) 100%)',
               border: '1px solid rgba(139, 92, 246, 0.35)',
               borderRadius: 20,
-              padding: '24px 20px',
+              padding: '20px',
               boxShadow: '0 10px 30px rgba(0,0,0,0.4)',
               minHeight: 520,
-              overflowX: 'auto',
               position: 'relative',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
             }}
           >
-            {/* Floating Zoom Controls */}
-            <div style={{ position: 'sticky', top: 0, alignSelf: 'flex-end', zIndex: 20, marginBottom: 12 }}>
-              <TreeZoomControls zoom={treeZoom} setZoom={setTreeZoom} min={0.3} max={1.6} step={0.1} />
-            </div>
-
             {loading && !nodesMap[focusAddress?.toLowerCase()] ? (
               <div style={{ padding: 60, textAlign: 'center', color: '#c084fc', fontWeight: 700, fontSize: '0.95rem' }}>
                 <RefreshCw size={28} className="spin" style={{ margin: '0 auto 12px' }} />
@@ -1593,19 +1576,16 @@ export function TreePage() {
             ) : !focusAddress ? (
               <div style={{ padding: 60, color: '#94a3b8' }}>Connect wallet or enter address to view sponsor tree.</div>
             ) : (
-              <div
-                style={{
-                  transform: `scale(${treeZoom})`,
-                  transformOrigin: 'top center',
-                  transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                  minWidth: 'fit-content',
-                  display: 'flex',
-                  justifyContent: 'center',
-                  padding: '10px 20px 40px',
-                }}
+              <TreePanZoomViewport
+                zoom={treeZoom}
+                setZoom={setTreeZoom}
+                min={0.3}
+                max={1.6}
+                step={0.1}
+                contentKey={`member-sp-${focusAddress}-${maxDepth}`}
               >
                 {renderTreeNode(focusAddress, 0)}
-              </div>
+              </TreePanZoomViewport>
             )}
           </div>
         )}
@@ -1872,11 +1852,16 @@ export function TreePage() {
         {activeTab === 'club' && (
           <CascadingClubMatrixView
             targetAddress={binaryFocusAddress || focusAddress || connectedAddress}
-            onSelectMember={(addr) => {
+            onExploreBinaryTree={(addr) => {
               setBinaryFocusAddress(addr)
               setActiveTab('binary')
             }}
           />
+        )}
+
+        {/* TAB 4: SINGLE LEG GLOBAL CLUB ($25 QUEUE) */}
+        {activeTab === 'single_leg' && (
+          <SingleLegTreePanel targetAddress={connectedAddress} />
         )}
 
       </div>

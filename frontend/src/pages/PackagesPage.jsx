@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
 import { MemberLayout } from '../components/MemberLayout'
+import { SingleLegTreePanel } from '../components/SingleLegTreePanel'
+import { useWalletAuth } from '../hooks/useWalletAuth'
 import { useTetherStream } from '../hooks/useTetherStream'
 import {
   RefreshCw,
@@ -15,6 +17,7 @@ import {
 } from 'lucide-react'
 
 export function PackagesPage() {
+  const { address } = useWalletAuth()
   const {
     profile,
     globalClub,
@@ -325,6 +328,9 @@ export function PackagesPage() {
             </div>
           </div>
         </div>
+
+        {/* LIVE SINGLE LEG TREE, ENTRY POSITION & COUNTDOWN */}
+        <SingleLegTreePanel targetAddress={address} />
 
         {/* ALGORITHM EXPLANATION SEQUENCE TABLE */}
         <div

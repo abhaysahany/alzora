@@ -54,8 +54,8 @@ const PILLAR_CARDS = [
   {
     topic: 'binary_matching',
     title: '1:1 Binary Matching Pool',
-    subtitle: '$2/Pair • Perpetual Carry-Forward • 50 Pairs/Day Cap',
-    badge: '20% Pool',
+    subtitle: '$4/Pair • Perpetual Carry-Forward • 25 Pairs/Day Cap',
+    badge: '26% Pool',
     color: '#818cf8',
     icon: GitCommit,
   },

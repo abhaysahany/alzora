@@ -186,19 +186,19 @@ export function AdminDashboardPage() {
             </span>
           </div>
 
-          {/* Card 5: Champion & Weekly Pools */}
-          <div className="glass-card" style={{ padding: 24, borderRadius: 20, background: 'rgba(11, 15, 36, 0.85)', border: '1px solid rgba(251, 191, 36, 0.25)' }}>
+          {/* Card 5: Binary Reserve & Weekly Pool */}
+          <div className="glass-card" style={{ padding: 24, borderRadius: 20, background: 'rgba(11, 15, 36, 0.85)', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
-              <span style={{ fontSize: '0.78rem', color: 'var(--muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Royalty Pools</span>
-              <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(251, 191, 36, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fbbf24' }}>
-                <Crown size={20} />
+              <span style={{ fontSize: '0.78rem', color: 'var(--muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Binary Reserve & Weekly Pool</span>
+              <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(56, 189, 248, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#38bdf8' }}>
+                <ShieldCheck size={20} />
               </div>
             </div>
-            <div style={{ fontSize: '1.9rem', fontWeight: 900, color: '#fbbf24' }}>
-              ${(Number(overview?.championPoolBalance || 0) + Number(overview?.weeklyPoolBalance || 0)).toFixed(2)} USDT
+            <div style={{ fontSize: '1.9rem', fontWeight: 900, color: '#38bdf8' }}>
+              ${(Number(overview?.binaryReserveBalance || 0) + Number(overview?.weeklyPoolBalance || 0)).toFixed(2)} USDT
             </div>
             <span style={{ fontSize: '0.75rem', color: 'var(--muted)', display: 'block', marginTop: 8 }}>
-              Champion ($3) + Weekly ($3)
+              Binary Reserve (${Number(overview?.binaryReserveBalance || 0).toFixed(2)}) + Weekly (${Number(overview?.weeklyPoolBalance || 0).toFixed(2)})
             </span>
           </div>
 
@@ -266,13 +266,13 @@ export function AdminDashboardPage() {
             {/* Stream 3 */}
             <div style={{ background: 'rgba(74, 222, 128, 0.05)', border: '1px solid rgba(74, 222, 128, 0.2)', padding: 20, borderRadius: 16 }}>
               <div style={{ fontSize: '0.76rem', color: '#4ade80', fontWeight: 800, textTransform: 'uppercase', marginBottom: 6 }}>
-                Binary Matching (20%)
+                Binary Matching (26%)
               </div>
               <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#fff' }}>
                 ${totalMatchingIncomeUsd.toFixed(2)} USDT
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: 4 }}>
-                $2.00 per 1:1 pair (1:2 first)
+                $4.00 per 1:1 pair (25 pairs/day cap)
               </div>
             </div>
 
@@ -292,13 +292,13 @@ export function AdminDashboardPage() {
             {/* Stream 5 */}
             <div style={{ background: 'rgba(251, 191, 36, 0.05)', border: '1px solid rgba(251, 191, 36, 0.2)', padding: 20, borderRadius: 16 }}>
               <div style={{ fontSize: '0.76rem', color: '#fbbf24', fontWeight: 800, textTransform: 'uppercase', marginBottom: 6 }}>
-                Champion Royalty (6%)
+                Champion Royalty (Historical)
               </div>
               <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#fff' }}>
                 ${totalChampionIncomeUsd.toFixed(2)} USDT
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: 4 }}>
-                $3.00 pool / month batch
+                Pool Closed · Redirected to Binary Reserve
               </div>
             </div>
 

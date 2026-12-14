@@ -80,19 +80,11 @@ export function LandingPage() {
     },
     {
       title: 'Binary Matching Pool',
-      pct: '20%',
-      amount: '$10.00',
+      pct: '26%',
+      amount: '$13.00',
       color: '#4ade80',
       icon: GitCommit,
-      desc: '$2.00 per 1:1 matched binary pair. Daily capping scales dynamically with your Club Rank.',
-    },
-    {
-      title: 'Champion Royalty Pool',
-      pct: '6%',
-      amount: '$3.00',
-      color: '#fbbf24',
-      icon: Crown,
-      desc: 'Lifetime royalty dividend pool shared among leaders who achieve ≥ 30 direct active referrals.',
+      desc: '$4.00 per 1:1 matched binary pair (capped at 25 pairs/day = $100/day), backed by $13/activation + Binary Reserve.',
     },
     {
       title: 'Weekly Performance Pool',
@@ -390,8 +382,7 @@ export function LandingPage() {
             <div style={{ width: '20%', background: '#fbbf24' }} title="Direct 20%" />
             <div style={{ width: '14%', background: '#38bdf8' }} title="Affiliate 14%" />
             <div style={{ width: '24%', background: '#f59e0b' }} title="Club Matrix 24%" />
-            <div style={{ width: '20%', background: '#4ade80' }} title="Matching 20%" />
-            <div style={{ width: '6%', background: '#fde047' }} title="Champion 6%" />
+            <div style={{ width: '26%', background: '#4ade80' }} title="Binary Matching 26%" />
             <div style={{ width: '6%', background: '#ec4899' }} title="Weekly 6%" />
             <div style={{ width: '10%', background: '#f97316' }} title="Lifetime 10%" />
           </div>
@@ -411,11 +402,7 @@ export function LandingPage() {
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#4ade80' }} />
-              Matching (20% - $10)
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#fbbf24' }} />
-              Champion (6% - $3)
+              Binary Matching (26% - $13)
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#ec4899' }} />

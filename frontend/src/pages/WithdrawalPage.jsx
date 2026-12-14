@@ -74,7 +74,7 @@ export function WithdrawalPage() {
     { name: 'Direct Referral (20%)', amount: incomeBreakdown?.directIncome || '0.00', color: '#c084fc' },
     { name: '20-Level Affiliate', amount: incomeBreakdown?.affiliateIncome || '0.00', color: '#38bdf8' },
     { name: '8 Club Queues', amount: incomeBreakdown?.clubIncome || '0.00', color: '#a855f7' },
-    { name: 'Binary Matching ($2/pair)', amount: incomeBreakdown?.matchingIncome || '0.00', color: '#4ade80' },
+    { name: 'Binary Matching ($4/pair)', amount: incomeBreakdown?.matchingIncome || '0.00', color: '#4ade80' },
     { name: 'Champion Royalty (6%)', amount: incomeBreakdown?.championIncome || '0.00', color: '#fbbf24' },
     { name: 'Weekly Performance (6%)', amount: incomeBreakdown?.weeklyIncome || '0.00', color: '#ec4899' },
     { name: 'Lifetime Milestones', amount: incomeBreakdown?.lifetimeIncome || '0.00', color: '#f97316' },

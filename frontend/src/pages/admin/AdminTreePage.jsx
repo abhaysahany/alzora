@@ -36,7 +36,7 @@ import {
   FolderMinus,
   Trophy,
 } from 'lucide-react'
-import { TreeZoomControls } from '../../components/TreeZoomControls'
+import { TreePanZoomViewport } from '../../components/TreeZoomControls'
 import { CascadingClubMatrixView } from '../../components/CascadingClubMatrixView'
 import { AffiliateMatrixGenealogy } from '../../components/AffiliateMatrixGenealogy'
 
@@ -1501,29 +1501,16 @@ export function AdminTreePage() {
                   <div style={{ fontWeight: 700 }}>Traversing Blockchain Binary Tree from 1st ID...</div>
                 </div>
               ) : (
-                <div
-                  style={{
-                    width: '100%',
-                    overflowX: 'auto',
-                    display: 'flex',
-                    justifyContent: 'center',
-                    padding: '10px 20px 40px',
-                  }}
+                <TreePanZoomViewport
+                  zoom={binaryZoom}
+                  setZoom={setBinaryZoom}
+                  min={0.3}
+                  max={1.6}
+                  step={0.1}
+                  contentKey={`admin-bin-${focusAddress}-${maxDepth}`}
                 >
-                  <div
-                    style={{
-                      transform: `scale(${binaryZoom})`,
-                      transformOrigin: 'top center',
-                      transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                      minWidth: 'max-content',
-                      display: 'inline-flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                    }}
-                  >
-                    {renderBinaryNode(focusAddress, 'ROOT', 0)}
-                  </div>
-                </div>
+                  {renderBinaryNode(focusAddress, 'ROOT', 0)}
+                </TreePanZoomViewport>
               )}
             </div>
           </>
@@ -1698,8 +1685,6 @@ export function AdminTreePage() {
                 >
                   <RefreshCw size={16} className={sponsorLoading ? 'spin' : ''} />
                 </button>
-
-                <TreeZoomControls zoom={sponsorZoom} setZoom={setSponsorZoom} min={0.3} max={1.6} step={0.1} />
               </div>
             </div>
 
@@ -1783,29 +1768,16 @@ export function AdminTreePage() {
                   <div style={{ fontWeight: 700 }}>Traversing Blockchain Sponsor Lineage & Directs...</div>
                 </div>
               ) : (
-                <div
-                  style={{
-                    width: '100%',
-                    overflowX: 'auto',
-                    display: 'flex',
-                    justifyContent: 'center',
-                    padding: '10px 20px 40px',
-                  }}
+                <TreePanZoomViewport
+                  zoom={sponsorZoom}
+                  setZoom={setSponsorZoom}
+                  min={0.3}
+                  max={1.6}
+                  step={0.1}
+                  contentKey={`admin-sp-${sponsorFocusAddress}-${sponsorMaxDepth}`}
                 >
-                  <div
-                    style={{
-                      transform: `scale(${sponsorZoom})`,
-                      transformOrigin: 'top center',
-                      transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                      minWidth: 'max-content',
-                      display: 'inline-flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                    }}
-                  >
-                    {renderSponsorNode(sponsorFocusAddress, 0)}
-                  </div>
-                </div>
+                  {renderSponsorNode(sponsorFocusAddress, 0)}
+                </TreePanZoomViewport>
               )}
             </div>
           </>

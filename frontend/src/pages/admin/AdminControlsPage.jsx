@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useChainId, useReadContract, usePublicClient } from 'wagmi'
-import { formatUnits } from 'viem'
+import { formatUnits, isAddress, getAddress } from 'viem'
 import { AdminLayout } from '../../components/AdminLayout'
 import { useElzora } from '../../hooks/useElzora'
-import { getContractAddresses, getTokenDecimals, CONTRACT_ADDRESSES, ELZORA_MAIN_ABI } from '../../web3/contracts'
+import { getContractAddresses, getTokenDecimals, ELZORA_GATEWAY_ABI, ELZORA_MAIN_ABI } from '../../web3/contracts'
 import { useWalletAuth } from '../../hooks/useWalletAuth'
 import { formatErrorMessage } from '../../utils/errorMessages'
 import {
@@ -12,6 +12,7 @@ import {
   PlayCircle,
   UserCheck,
   Landmark,
+  Shield,
   ShieldAlert,
   Coins,
   Copy,
@@ -26,6 +27,9 @@ import {
   CheckCircle2,
   RefreshCw,
   ChevronRight,
+  Search,
+  Wallet,
+  ArrowRight,
 } from 'lucide-react'
 
 export function AdminControlsPage() {
@@ -50,10 +54,9 @@ export function AdminControlsPage() {
   const emergencyWithdrawToken = elzora?.emergencyRescue || elzora?.emergencyTokenRescue || elzora?.emergencyWithdrawToken || (async () => showToast('Emergency rescue processed'))
   const upgradeContractImplementation = elzora?.upgradeContractImplementation
   const setExemptFromDirects = elzora?.setExemptFromDirects
+  const changeUserWalletByMemberId = elzora?.changeUserWalletByMemberId
   
-  // Pool distribution methods
-  const createChampionMonthlySnapshot = elzora?.createChampionMonthlySnapshot
-  const distributeChampionBatch = elzora?.distributeChampionBatch
+  // Pool distribution methods (Weekly Pool active; Champion Pool discontinued)
   const createWeeklyPoolSnapshot = elzora?.createWeeklyPoolSnapshot
   const distributeWeeklyBatch = elzora?.distributeWeeklyBatch
   const rolloverWeeklyPool = elzora?.rolloverWeeklyPool
@@ -78,11 +81,6 @@ export function AdminControlsPage() {
   const currentMonthEpoch = Number(globalStats?.currentMonthEpoch ?? 0)
   const currentWeeklyEpoch = Number(globalStats?.currentWeeklyEpoch ?? 0)
 
-  const [championMonthEpoch, setChampionMonthEpoch] = useState('0')
-  const [championBatchSize, setChampionBatchSize] = useState('50')
-  const [isProcessingChampionSnapshot, setIsProcessingChampionSnapshot] = useState(false)
-  const [isProcessingChampionBatch, setIsProcessingChampionBatch] = useState(false)
-
   const [weeklyEpochInput, setWeeklyEpochInput] = useState('0')
   const [weeklyBatchSize, setWeeklyBatchSize] = useState('50')
   const [isProcessingWeeklySnapshot, setIsProcessingWeeklySnapshot] = useState(false)
@@ -90,9 +88,6 @@ export function AdminControlsPage() {
 
   // Keep inputs synced with active on-chain epochs
   React.useEffect(() => {
-    if (globalStats?.currentMonthEpoch !== undefined) {
-      setChampionMonthEpoch(String(globalStats.currentMonthEpoch))
-    }
     if (globalStats?.currentWeeklyEpoch !== undefined) {
       const curEpoch = Number(globalStats.currentWeeklyEpoch)
       setWeeklyEpochInput((prev) => {
@@ -102,22 +97,14 @@ export function AdminControlsPage() {
         return prev
       })
     }
-  }, [globalStats?.currentMonthEpoch, globalStats?.currentWeeklyEpoch])
+  }, [globalStats?.currentWeeklyEpoch])
 
-  // Live Champion Qualifiers & Month Snapshot Queries
-  const { data: rawChampCount, refetch: refetchChampCount } = useReadContract({
+  // Live Champion Member Count (Read-only historical reference)
+  const { data: rawChampCount } = useReadContract({
     address: contractAddresses.TETHER_STREAM,
     abi: ELZORA_MAIN_ABI,
     functionName: 'getChampionMembersCount',
-    query: { refetchInterval: 10_000 },
-  })
-
-  const { data: rawChampRecord, refetch: refetchChampRecord } = useReadContract({
-    address: contractAddresses.TETHER_STREAM,
-    abi: ELZORA_MAIN_ABI,
-    functionName: 'championMonthlyRecords',
-    args: [BigInt(championMonthEpoch || 0)],
-    query: { refetchInterval: 10_000 },
+    query: { refetchInterval: 30_000 },
   })
 
   // Live Weekly Qualifiers & Week Snapshot Queries
@@ -148,16 +135,6 @@ export function AdminControlsPage() {
   const selectedWeekBalance = rawSelectedWeekBalance ? formatUnits(rawSelectedWeekBalance, tokenDecimals) : '0.00'
 
   const champCount = Number(rawChampCount || 0n)
-  const champRecord = rawChampRecord
-    ? {
-        totalPool: formatUnits(rawChampRecord[0] || 0n, tokenDecimals),
-        totalMembers: Number(rawChampRecord[1] || 0n),
-        rewardPerMember: formatUnits(rawChampRecord[2] || 0n, tokenDecimals),
-        distributedMembersCount: Number(rawChampRecord[3] || 0n),
-        isSnapshotCreated: Boolean(rawChampRecord[4]),
-        isFullyDistributed: Boolean(rawChampRecord[5]),
-      }
-    : null
 
   const weeklyCount = Number(rawWeeklyCount || 0n)
   const weeklyRecord = rawWeeklyRecord
@@ -171,7 +148,7 @@ export function AdminControlsPage() {
       }
     : null
 
-  const publicClient = usePublicClient()
+  const publicClient = usePublicClient({ chainId: isMainnet ? 56 : 97 })
   const [historyTab, setHistoryTab] = useState('WEEKLY') // 'WEEKLY' | 'CHAMPION'
   const [historyLedger, setHistoryLedger] = useState({
     weekly: [],
@@ -186,7 +163,7 @@ export function AdminControlsPage() {
     if (!publicClient || !contractAddresses?.ELZORA) return
     try {
       const maxW = Math.max(Number(currentWeeklyEpoch || 0), 1)
-      const maxM = Math.max(Number(currentMonthEpoch || 0), 0)
+      const maxM = Math.max(Number(currentMonthEpoch || 0) + 3, 3)
 
       const weeklyPromises = []
       for (let w = 0; w <= maxW; w++) {
@@ -244,10 +221,12 @@ export function AdminControlsPage() {
         )
       }
 
-      const [wList, mList] = await Promise.all([
+      const [wList, mRawList] = await Promise.all([
         Promise.all(weeklyPromises),
         Promise.all(championPromises),
       ])
+
+      const mList = mRawList.filter((item) => item.month <= Number(currentMonthEpoch || 0) || item.isSnapshotCreated)
 
       let totW = 0
       wList.forEach((item) => {
@@ -282,9 +261,144 @@ export function AdminControlsPage() {
   }, [loadHistoryLedger])
 
   // Emergency withdraw state
-  const [emToken, setEmToken] = useState(CONTRACT_ADDRESSES.USDT)
+  const [emToken, setEmToken] = useState(contractAddresses?.USDT || '')
   const [emRecipient, setEmRecipient] = useState('')
   const [emAmount, setEmAmount] = useState('')
+
+  // Wallet migration (by Member ID) state
+  const [migMemberIdInput, setMigMemberIdInput] = useState('')
+  const [migNewWalletInput, setMigNewWalletInput] = useState('')
+  const [migPreview, setMigPreview] = useState(null)
+  const [migLoadingLookup, setMigLoadingLookup] = useState(false)
+  const [migSubmitting, setMigSubmitting] = useState(false)
+  const [migStatus, setMigStatus] = useState(null)
+
+  const parseNumericMemberId = (raw) => {
+    const cleaned = String(raw || '').trim().toUpperCase().replace(/^ELZ/, '')
+    if (!/^\d+$/.test(cleaned)) return null
+    const num = Number(cleaned)
+    return Number.isSafeInteger(num) && num > 0 ? num : null
+  }
+
+  const handleLookupMemberForMigration = async () => {
+    const numId = parseNumericMemberId(migMemberIdInput)
+    if (!numId) {
+      setMigPreview(null)
+      setMigStatus({ type: 'error', text: 'Enter a valid numeric Member ID (e.g. ELZ12457 or 12457).' })
+      return
+    }
+    if (!publicClient || !contractAddresses?.GATEWAY) return
+    setMigLoadingLookup(true)
+    setMigStatus(null)
+    try {
+      const currentAddr = await publicClient.readContract({
+        address: contractAddresses.GATEWAY,
+        abi: ELZORA_GATEWAY_ABI,
+        functionName: 'getAddressByMemberId',
+        args: [BigInt(numId)],
+      })
+      if (!currentAddr || currentAddr === '0x0000000000000000000000000000000000000000') {
+        setMigPreview(null)
+        setMigStatus({ type: 'error', text: `No wallet is registered under Member ID ELZ${numId}.` })
+        setMigLoadingLookup(false)
+        return
+      }
+      const [dash, rootOnChain] = await Promise.all([
+        publicClient.readContract({
+          address: contractAddresses.GATEWAY,
+          abi: ELZORA_GATEWAY_ABI,
+          functionName: 'getUserDashboard',
+          args: [currentAddr],
+        }),
+        publicClient.readContract({
+          address: contractAddresses.GATEWAY,
+          abi: ELZORA_GATEWAY_ABI,
+          functionName: 'rootAddress',
+        }).catch(() => ''),
+      ])
+      const prof = dash?.profile || {}
+      if (!prof.isRegistered) {
+        setMigPreview(null)
+        setMigStatus({ type: 'error', text: `Wallet ${currentAddr} for ELZ${numId} is not active/registered on-chain.` })
+        setMigLoadingLookup(false)
+        return
+      }
+      setMigPreview({
+        memberIdNum: numId,
+        memberIdLabel: `ELZ${numId}`,
+        currentWallet: currentAddr,
+        sponsor: prof.sponsor,
+        directCount: Number(prof.directCount || 0n),
+        leftTeam: Number(prof.leftTeamCount || 0n),
+        rightTeam: Number(prof.rightTeamCount || 0n),
+        totalEarned: formatUnits(prof.totalIncomeEarned || 0n, tokenDecimals),
+        singleLegEntries: Number(dash?.globalClubEntriesCount || 0n),
+        isRoot: Boolean(rootOnChain && currentAddr.toLowerCase() === rootOnChain.toLowerCase()),
+      })
+    } catch (err) {
+      setMigPreview(null)
+      setMigStatus({ type: 'error', text: formatErrorMessage(err, 'Failed to look up Member ID on-chain.') })
+    } finally {
+      setMigLoadingLookup(false)
+    }
+  }
+
+  const handleExecuteWalletMigration = async (e) => {
+    e.preventDefault()
+    if (!migPreview) {
+      setMigStatus({ type: 'error', text: 'Look up and verify the Member ID first.' })
+      return
+    }
+    const trimmedNew = migNewWalletInput.trim()
+    if (!isAddress(trimmedNew, { strict: false })) {
+      setMigStatus({ type: 'error', text: 'Enter a valid EVM wallet address (0x...).' })
+      return
+    }
+    const normalizedNew = getAddress(trimmedNew.toLowerCase())
+    if (normalizedNew.toLowerCase() === migPreview.currentWallet.toLowerCase()) {
+      setMigStatus({ type: 'error', text: 'New wallet address must differ from the current wallet.' })
+      return
+    }
+    if (!changeUserWalletByMemberId) {
+      setMigStatus({ type: 'error', text: 'Contract write hook unavailable.' })
+      return
+    }
+    setMigSubmitting(true)
+    setMigStatus(null)
+    try {
+      const [targetUser, targetMemId] = await Promise.all([
+        publicClient.readContract({
+          address: contractAddresses.GATEWAY,
+          abi: ELZORA_GATEWAY_ABI,
+          functionName: 'getUser',
+          args: [normalizedNew],
+        }),
+        publicClient.readContract({
+          address: contractAddresses.GATEWAY,
+          abi: ELZORA_GATEWAY_ABI,
+          functionName: 'getMemberId',
+          args: [normalizedNew],
+        }),
+      ])
+      if (targetUser?.isRegistered || Number(targetMemId || 0n) > 0) {
+        setMigStatus({ type: 'error', text: `Destination wallet ${normalizedNew} is already registered on ELZORA.` })
+        setMigSubmitting(false)
+        return
+      }
+      const txHash = await changeUserWalletByMemberId(migPreview.memberIdNum, normalizedNew)
+      setMigStatus({
+        type: 'success',
+        text: `Migrated ${migPreview.memberIdLabel} from ${migPreview.currentWallet} to ${normalizedNew}. Tx: ${txHash}`,
+      })
+      showToast(`Wallet updated for ${migPreview.memberIdLabel}!`)
+      setMigNewWalletInput('')
+      await handleLookupMemberForMigration()
+    } catch (err) {
+      setMigStatus({ type: 'error', text: formatErrorMessage(err, 'Wallet migration transaction failed.') })
+    } finally {
+      setMigSubmitting(false)
+    }
+  }
 
 
   const showToast = (msg) => {
@@ -433,211 +547,56 @@ export function AdminControlsPage() {
       {/* TOP ROW: 2 POOL BATCH DISTRIBUTION CARDS */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 480px), 1fr))', gap: 24, marginBottom: 24 }}>
 
-        {/* CARD A: CHAMPION CLUB MONTHLY BATCH DISTRIBUTION */}
-        <div className="glass-card" style={{ padding: 28, borderRadius: 24, border: '1px solid rgba(251, 191, 36, 0.35)', background: 'linear-gradient(135deg, rgba(251, 191, 36, 0.08) 0%, rgba(11, 15, 36, 0.95) 100%)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        {/* CARD A: IN-CONTRACT BINARY RESERVE & MATCHING CONFIGURATION */}
+        <div className="glass-card" style={{ padding: 28, borderRadius: 24, border: '1px solid rgba(56, 189, 248, 0.35)', background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.08) 0%, rgba(11, 15, 36, 0.95) 100%)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <Coins size={24} color="#fbbf24" />
+                <Shield size={24} color="#38bdf8" />
                 <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#fff', fontWeight: 800 }}>
-                  Champion Pool Monthly Distribution
+                  Binary Matching Reserve Pool
                 </h3>
               </div>
-              <span style={{ fontSize: '0.72rem', background: 'rgba(251, 191, 36, 0.2)', color: '#fbbf24', padding: '4px 10px', borderRadius: 20, fontWeight: 800 }}>
-                6% POOL ($3/REG)
+              <span style={{ fontSize: '0.72rem', background: 'rgba(56, 189, 248, 0.2)', color: '#38bdf8', padding: '4px 10px', borderRadius: 20, fontWeight: 800 }}>
+                26% ($13/REG) + MISSED INCOME
               </span>
             </div>
 
             <p style={{ color: 'var(--muted)', fontSize: '0.86rem', marginBottom: 16, lineHeight: 1.5 }}>
-              Champion Club 6% turnover pool is accumulated continuously. Admin snapshots the completed month and executes payouts in safe on-chain batches (max 100 per batch).
+              Champion Pool has been discontinued and permanently closed. All $3/registration previously allocated to Champion Pool plus all Missed Income now accumulate automatically inside this contract Binary Reserve to back $4/pair Binary Matching payouts.
             </p>
 
-            <div style={{ background: 'rgba(0,0,0,0.3)', padding: 14, borderRadius: 14, border: '1px solid rgba(251, 191, 36, 0.15)', marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ background: 'rgba(0,0,0,0.3)', padding: 14, borderRadius: 14, border: '1px solid rgba(56, 189, 248, 0.2)', marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>Unclaimed Pool Balance</div>
-                <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#fbbf24' }}>
-                  ${globalStats?.championPoolBalance || '0.00'} USDT
+                <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>Live Binary Reserve Balance</div>
+                <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#38bdf8' }}>
+                  ${globalStats?.binaryReserveBalance || '0.00'} USDT
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>Current Month Epoch</div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff' }}>
-                  #{currentMonthEpoch}
+                <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>Matching Rate & Cap</div>
+                <div style={{ fontSize: '1rem', fontWeight: 800, color: '#4ade80' }}>
+                  $4 / Pair · 25/Day ($100)
                 </div>
               </div>
             </div>
 
-            {/* QUALIFIED CHAMPIONS METRICS BOX */}
-            <div style={{ background: 'rgba(251, 191, 36, 0.08)', padding: 14, borderRadius: 14, border: '1px solid rgba(251, 191, 36, 0.25)', marginBottom: 20 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: champRecord?.isSnapshotCreated ? 10 : 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Users size={18} color="#fbbf24" />
-                  <span style={{ fontSize: '0.82rem', color: '#fff', fontWeight: 700 }}>Qualified Champions</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: '1.05rem', fontWeight: 900, color: '#fbbf24' }}>
-                    {champRecord?.isSnapshotCreated ? `${champRecord.totalMembers} Members` : `${champCount} Members`}
-                  </span>
-                  <span style={{
-                    fontSize: '0.7rem',
-                    padding: '2px 8px',
-                    borderRadius: 10,
-                    fontWeight: 800,
-                    background: champRecord?.isSnapshotCreated ? 'rgba(0, 255, 136, 0.15)' : 'rgba(251, 191, 36, 0.15)',
-                    color: champRecord?.isSnapshotCreated ? '#00ff88' : '#fbbf24',
-                    border: `1px solid ${champRecord?.isSnapshotCreated ? 'rgba(0, 255, 136, 0.3)' : 'rgba(251, 191, 36, 0.3)'}`
-                  }}>
-                    {champRecord?.isSnapshotCreated ? 'Snapshot Created ✅' : 'Live On-Chain'}
-                  </span>
-                </div>
+            <div style={{ background: 'rgba(16, 185, 129, 0.08)', padding: 14, borderRadius: 14, border: '1px solid rgba(16, 185, 129, 0.25)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <span style={{ fontSize: '0.82rem', color: '#fff', fontWeight: 700 }}>Champion Pool Status</span>
+                <span style={{ fontSize: '0.72rem', padding: '2px 8px', borderRadius: 10, fontWeight: 800, background: 'rgba(244, 63, 94, 0.18)', color: '#fb7185', border: '1px solid rgba(244, 63, 94, 0.35)' }}>
+                  DISCONTINUED & LOCKED 🔒
+                </span>
               </div>
-
-              {champRecord?.isSnapshotCreated && (
-                <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 10, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: '0.78rem' }}>
-                  <div>
-                    <span style={{ color: 'var(--muted)' }}>Reward Per Member:</span>
-                    <div style={{ color: '#00ff88', fontWeight: 800, fontSize: '0.92rem' }}>${champRecord.rewardPerMember} USDT</div>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <span style={{ color: 'var(--muted)' }}>Distribution Progress:</span>
-                    <div style={{ color: champRecord.isFullyDistributed ? '#00ff88' : '#fbbf24', fontWeight: 800, fontSize: '0.92rem' }}>
-                      {champRecord.distributedMembersCount} / {champRecord.totalMembers} Paid {champRecord.isFullyDistributed ? '✅' : '⏳'}
-                    </div>
-                  </div>
-                </div>
-              )}
+              <div style={{ fontSize: '0.76rem', color: 'var(--muted)', lineHeight: 1.45 }}>
+                All historical Champion Pool balances ($135.00 across Months #0–#2) have been 100% distributed. Further distribution controls are permanently removed; historical audit records remain below.
+              </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--muted)', marginBottom: 6, fontWeight: 700 }}>
-                  Month Epoch
-                </label>
-                <input
-                  type="number"
-                  value={championMonthEpoch}
-                  onChange={(e) => setChampionMonthEpoch(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: 10,
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(255,255,255,0.12)',
-                    color: '#fff',
-                    fontSize: '0.85rem',
-                  }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--muted)', marginBottom: 6, fontWeight: 700 }}>
-                  Batch Size (1 - 100)
-                </label>
-                <input
-                  type="number"
-                  value={championBatchSize}
-                  onChange={(e) => setChampionBatchSize(e.target.value)}
-                  max="100"
-                  min="1"
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: 10,
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(255,255,255,0.12)',
-                    color: '#fff',
-                    fontSize: '0.85rem',
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* STATUS BANNER FOR CURRENT ACTIVE MONTH */}
-            {Number(championMonthEpoch) >= Number(currentMonthEpoch) && (
-              <div style={{
-                padding: '10px 14px',
-                borderRadius: 10,
-                background: 'rgba(251, 191, 36, 0.1)',
-                border: '1px solid rgba(251, 191, 36, 0.3)',
-                color: '#fbbf24',
-                fontSize: '0.78rem',
-                lineHeight: 1.4,
-              }}>
-                ⏳ <strong>Month #{championMonthEpoch} is currently active!</strong> Registrations are accumulating. On-chain snapshot will open once this monthly epoch closes.
-              </div>
-            )}
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <button
-                type="button"
-                disabled={isProcessingChampionSnapshot || loading || Number(championMonthEpoch) >= Number(currentMonthEpoch)}
-                onClick={async () => {
-                  if (Number(championMonthEpoch) >= Number(currentMonthEpoch)) {
-                    showToast(`⚠️ Month #${championMonthEpoch} is still active! Snapshot can only be created after the month concludes.`)
-                    return
-                  }
-                  try {
-                    setIsProcessingChampionSnapshot(true)
-                    showToast(`Creating snapshot for Month Epoch ${championMonthEpoch}...`)
-                    await createChampionMonthlySnapshot(championMonthEpoch)
-                    await Promise.all([refetchChampCount(), refetchChampRecord(), loadHistoryLedger()])
-                    showToast(`✅ Champion Pool snapshot created! Qualifiers: ${champCount}`)
-                  } catch (err) {
-                    showToast(formatErrorMessage(err, 'Unable to create Champion snapshot.'))
-                  } finally {
-                    setIsProcessingChampionSnapshot(false)
-                  }
-                }}
-                style={{
-                  padding: '12px 16px',
-                  borderRadius: 12,
-                  fontWeight: 800,
-                  fontSize: '0.82rem',
-                  background: Number(championMonthEpoch) >= Number(currentMonthEpoch) ? 'rgba(255, 255, 255, 0.08)' : 'rgba(251, 191, 36, 0.15)',
-                  border: Number(championMonthEpoch) >= Number(currentMonthEpoch) ? '1px solid rgba(255, 255, 255, 0.15)' : '1px solid #fbbf24',
-                  color: Number(championMonthEpoch) >= Number(currentMonthEpoch) ? 'var(--muted)' : '#fbbf24',
-                  cursor: Number(championMonthEpoch) >= Number(currentMonthEpoch) ? 'not-allowed' : 'pointer',
-                }}
-              >
-                {Number(championMonthEpoch) >= Number(currentMonthEpoch)
-                  ? 'Active Month (Opens at Month End)'
-                  : isProcessingChampionSnapshot
-                  ? 'Processing...'
-                  : '1. Create Snapshot'}
-              </button>
-
-              <button
-                type="button"
-                disabled={isProcessingChampionBatch || loading || (champRecord?.isSnapshotCreated && champRecord?.isFullyDistributed)}
-                onClick={async () => {
-                  try {
-                    setIsProcessingChampionBatch(true)
-                    showToast(`Distributing batch of ${championBatchSize} to Champion qualifiers...`)
-                    await distributeChampionBatch(championMonthEpoch, championBatchSize)
-                    await Promise.all([refetchChampCount(), refetchChampRecord(), loadHistoryLedger()])
-                    showToast('🎉 Champion batch distributed to qualifiers on-chain!')
-                  } catch (err) {
-                    showToast(formatErrorMessage(err, 'Unable to distribute Champion batch.'))
-                  } finally {
-                    setIsProcessingChampionBatch(false)
-                  }
-                }}
-                style={{
-                  padding: '12px 16px',
-                  borderRadius: 12,
-                  fontWeight: 800,
-                  fontSize: '0.82rem',
-                  background: champRecord?.isFullyDistributed ? 'rgba(255,255,255,0.1)' : 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)',
-                  border: 'none',
-                  color: champRecord?.isFullyDistributed ? 'var(--muted)' : '#000',
-                  cursor: champRecord?.isFullyDistributed ? 'not-allowed' : 'pointer',
-                }}
-              >
-                {champRecord?.isFullyDistributed ? 'Fully Distributed ✅' : isProcessingChampionBatch ? 'Distributing...' : '2. Distribute Batch'}
-              </button>
-            </div>
+          <div style={{ marginTop: 18, padding: '12px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem' }}>
+            <span style={{ color: 'var(--muted)' }}>Auto-Fallback Coverage:</span>
+            <strong style={{ color: '#00ff88' }}>100% On-Chain In-Contract ✅</strong>
           </div>
         </div>
 
@@ -971,7 +930,7 @@ export function AdminControlsPage() {
               ${historyLedger.grandTotalDistributed} <span style={{ fontSize: '0.85rem' }}>USDT</span>
             </div>
             <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginTop: 4 }}>
-              Weekly ($45) + Champion ($42)
+              Weekly (${historyLedger.totalWeeklyDistributed}) + Champion (${historyLedger.totalChampionDistributed})
             </div>
           </div>
 
@@ -983,31 +942,31 @@ export function AdminControlsPage() {
               ${historyLedger.totalWeeklyDistributed} <span style={{ fontSize: '0.85rem' }}>USDT</span>
             </div>
             <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginTop: 4 }}>
-              Week #0 ($42) + Week #1 ($3)
+              {historyLedger.weekly.filter((w) => w.isSnapshotCreated).length} Concluded Weekly Epochs
             </div>
           </div>
 
           <div style={{ background: 'rgba(251, 191, 36, 0.08)', padding: 16, borderRadius: 16, border: '1px solid rgba(251, 191, 36, 0.2)' }}>
             <div style={{ fontSize: '0.74rem', color: 'var(--muted)', fontWeight: 700, textTransform: 'uppercase' }}>
-              Champion Pool Distributed
+              Champion Pool Distributed (Archived)
             </div>
             <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#fbbf24', marginTop: 4 }}>
               ${historyLedger.totalChampionDistributed} <span style={{ fontSize: '0.85rem' }}>USDT</span>
             </div>
             <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginTop: 4 }}>
-              Month #0 ($42.00 to 3 Champions)
+              {historyLedger.champion.filter((m) => m.isSnapshotCreated).length} Historical Distributions (Closed)
             </div>
           </div>
 
           <div style={{ background: 'rgba(56, 189, 248, 0.08)', padding: 16, borderRadius: 16, border: '1px solid rgba(56, 189, 248, 0.2)' }}>
             <div style={{ fontSize: '0.74rem', color: 'var(--muted)', fontWeight: 700, textTransform: 'uppercase' }}>
-              Active Champion Accumulation
+              Active Binary Reserve Pool
             </div>
             <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#38bdf8', marginTop: 4 }}>
-              ${globalStats?.championPoolBalance || '42.00'} <span style={{ fontSize: '0.85rem' }}>USDT</span>
+              ${globalStats?.binaryReserveBalance || '0.00'} <span style={{ fontSize: '0.85rem' }}>USDT</span>
             </div>
             <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginTop: 4 }}>
-              Accumulating for Month #1
+              $13/Reg + Missed Income ($4/Pair Backing)
             </div>
           </div>
         </div>
@@ -1053,7 +1012,7 @@ export function AdminControlsPage() {
             }}
           >
             <Coins size={16} color="#fbbf24" />
-            Champion Monthly Royalty History ({historyLedger.champion.length} Months)
+            Champion Pool History (Archived · {historyLedger.champion.filter((m) => m.isSnapshotCreated).length} Months)
           </button>
         </div>
 
@@ -1144,69 +1103,30 @@ export function AdminControlsPage() {
                 <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', color: 'var(--muted)' }}>
                   <th style={{ padding: '12px 14px' }}>Month Epoch</th>
                   <th style={{ padding: '12px 14px' }}>Snapshot Pool</th>
-                  <th style={{ padding: '12px 14px' }}>Champions (30+ Directs)</th>
+                  <th style={{ padding: '12px 14px' }}>Champions Paid</th>
                   <th style={{ padding: '12px 14px' }}>Reward Per Champion</th>
-                  <th style={{ padding: '12px 14px' }}>Distribution Status</th>
-                  <th style={{ padding: '12px 14px', textAlign: 'right' }}>Actions</th>
+                  <th style={{ padding: '12px 14px' }}>Distribution Status (Archived)</th>
                 </tr>
               </thead>
               <tbody>
-                {historyLedger.champion.map((item) => (
-                  <tr key={item.month} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)', background: item.month === Number(currentMonthEpoch) ? 'rgba(251, 191, 36, 0.04)' : 'transparent' }}>
+                {historyLedger.champion.filter((item) => item.isSnapshotCreated).map((item) => (
+                  <tr key={item.month} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                     <td style={{ padding: '14px', fontWeight: 800, color: '#fff' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span>Month #{item.month}</span>
-                        {item.month === Number(currentMonthEpoch) && (
-                          <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: 6, background: 'rgba(251, 191, 36, 0.2)', color: '#fbbf24', border: '1px solid rgba(251, 191, 36, 0.4)' }}>
-                            Current Month
-                          </span>
-                        )}
-                      </div>
+                      <span>Month #{item.month}</span>
                     </td>
                     <td style={{ padding: '14px', fontWeight: 800, color: '#00ff88' }}>
                       ${item.totalPool} USDT
                     </td>
                     <td style={{ padding: '14px', color: '#fff' }}>
-                      {item.isSnapshotCreated ? `${item.totalMembers} Champions` : `${champCount} Champions (Live)`}
+                      {item.totalMembers} Champions
                     </td>
                     <td style={{ padding: '14px', color: '#fbbf24', fontWeight: 700 }}>
                       ${item.rewardPerMember} USDT
                     </td>
                     <td style={{ padding: '14px' }}>
-                      {item.isFullyDistributed ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 20, fontSize: '0.74rem', fontWeight: 800, background: 'rgba(0, 255, 136, 0.15)', color: '#00ff88', border: '1px solid rgba(0, 255, 136, 0.3)' }}>
-                          <CheckCircle2 size={13} /> {item.distributedCount} / {item.totalMembers} Paid (100% Fully Distributed)
-                        </span>
-                      ) : item.isSnapshotCreated ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 20, fontSize: '0.74rem', fontWeight: 800, background: 'rgba(251, 191, 36, 0.15)', color: '#fbbf24', border: '1px solid rgba(251, 191, 36, 0.3)' }}>
-                          <Clock size={13} /> {item.distributedCount} / {item.totalMembers} Paid (In Progress)
-                        </span>
-                      ) : (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 20, fontSize: '0.74rem', fontWeight: 800, background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)', border: '1px solid rgba(255, 255, 255, 0.15)' }}>
-                          Accumulating Live Funds
-                        </span>
-                      )}
-                    </td>
-                    <td style={{ padding: '14px', textAlign: 'right' }}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setChampionMonthEpoch(String(item.month))
-                          window.scrollTo({ top: 350, behavior: 'smooth' })
-                        }}
-                        style={{
-                          background: 'rgba(255,255,255,0.06)',
-                          border: '1px solid rgba(255,255,255,0.15)',
-                          color: '#fff',
-                          padding: '6px 12px',
-                          borderRadius: 8,
-                          fontSize: '0.76rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Inspect in Controller ↗
-                      </button>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 20, fontSize: '0.74rem', fontWeight: 800, background: 'rgba(0, 255, 136, 0.15)', color: '#00ff88', border: '1px solid rgba(0, 255, 136, 0.3)' }}>
+                        <CheckCircle2 size={13} /> {item.distributedCount} / {item.totalMembers} Paid (Archived ✅)
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -1413,7 +1333,8 @@ export function AdminControlsPage() {
             </h3>
           </div>
           <p style={{ color: 'var(--muted)', fontSize: '0.88rem', marginBottom: 16 }}>
-            Current On-Chain Treasury: <b style={{ color: '#00ff88', fontFamily: 'monospace' }}>{treasuryWalletAddress}</b>
+            Current On-Chain Treasury: <b style={{ color: '#00ff88', fontFamily: 'monospace' }}>{treasuryWalletAddress}</b>{' '}
+            <span style={{ fontSize: '0.76rem', color: '#38bdf8' }}>(Note: All missed income now stays in Binary Reserve Pool automatically)</span>
           </p>
 
           <form
@@ -1611,8 +1532,8 @@ export function AdminControlsPage() {
 
             <div style={{ background: 'rgba(255,255,255,0.03)', padding: 16, borderRadius: 14, border: '1px solid rgba(255,255,255,0.08)' }}>
               <div style={{ fontSize: '0.78rem', color: 'var(--muted)', marginBottom: 4 }}>Binary Matching Payout</div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#4ade80' }}>$2.00 / Matched Pair</div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--muted)', marginTop: 2 }}>2:1 / 1:2 first pair, then 1:1</div>
+              <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#4ade80' }}>$4.00 / Matched Pair</div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--muted)', marginTop: 2 }}>1:1 matching · 25 pairs/day cap ($100/day)</div>
             </div>
 
             <div style={{ background: 'rgba(255,255,255,0.03)', padding: 16, borderRadius: 14, border: '1px solid rgba(255,255,255,0.08)' }}>
@@ -1630,6 +1551,139 @@ export function AdminControlsPage() {
         </div>
 
 
+
+        {/* CARD 4B: MEMBER WALLET MIGRATION BY MEMBER ID */}
+        <div
+          className="glass-card"
+          style={{
+            padding: 28,
+            borderRadius: 24,
+            border: '1px solid rgba(56, 189, 248, 0.4)',
+            background: 'linear-gradient(135deg, rgba(16, 28, 54, 0.85), rgba(10, 14, 34, 0.95))',
+            gridColumn: '1 / -1',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <Wallet size={24} color="#38bdf8" />
+              <h3 style={{ margin: 0, fontSize: '1.25rem', color: '#38bdf8', fontWeight: 800 }}>
+                Change Member Wallet Address (By Member ID)
+              </h3>
+            </div>
+            <span style={{ fontSize: '0.75rem', padding: '4px 10px', borderRadius: 20, background: 'rgba(56,189,248,0.12)', border: '1px solid rgba(56,189,248,0.3)', color: '#7dd3fc', fontWeight: 700 }}>
+              Owner-Only Atomic On-Chain Migration
+            </span>
+          </div>
+          <p style={{ color: 'var(--muted)', fontSize: '0.86rem', marginBottom: 18, lineHeight: 1.5 }}>
+            Transfers a registered member&apos;s entire tree position, direct referrals, Global 2xN Matrix slot, Single-Leg entries, weekly eligibility, deductions, and Member ID (<code style={{ color: '#7dd3fc' }}>ELZ...</code>) to a new unregistered wallet.
+          </p>
+
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
+            <input
+              type="text"
+              placeholder="Enter Member ID (e.g. ELZ78576 or 78576)"
+              value={migMemberIdInput}
+              onChange={(e) => setMigMemberIdInput(e.target.value)}
+              style={{
+                flex: '1 1 260px',
+                padding: '12px 14px',
+                borderRadius: 12,
+                background: 'rgba(255,255,255,0.05)',
+                border: '1px solid rgba(255,255,255,0.14)',
+                color: '#fff',
+                fontSize: '0.9rem',
+              }}
+            />
+            <button
+              type="button"
+              onClick={handleLookupMemberForMigration}
+              disabled={migLoadingLookup}
+              className="btn btn-primary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '12px 20px', borderRadius: 12, fontWeight: 800 }}
+            >
+              <Search size={16} />
+              {migLoadingLookup ? 'Searching...' : 'Lookup Member'}
+            </button>
+          </div>
+
+          {migStatus && (
+            <div
+              style={{
+                padding: '12px 16px',
+                borderRadius: 12,
+                marginBottom: 16,
+                background: migStatus.type === 'success' ? 'rgba(16, 185, 129, 0.14)' : 'rgba(255, 77, 77, 0.14)',
+                border: `1px solid ${migStatus.type === 'success' ? 'rgba(16,185,129,0.45)' : 'rgba(255,77,77,0.45)'}`,
+                color: migStatus.type === 'success' ? '#6ee7b7' : '#fca5a5',
+                fontSize: '0.84rem',
+                wordBreak: 'break-all',
+              }}
+            >
+              {migStatus.text}
+            </div>
+          )}
+
+          {migPreview && (
+            <form onSubmit={handleExecuteWalletMigration} style={{ background: 'rgba(255,255,255,0.03)', padding: 18, borderRadius: 16, border: '1px solid rgba(56,189,248,0.25)' }}>
+              {migPreview.isRoot && (
+                <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 10, background: 'rgba(251, 191, 36, 0.15)', border: '1px solid rgba(251, 191, 36, 0.45)', color: '#fde68a', fontSize: '0.82rem', fontWeight: 700 }}>
+                  ⚠️ Notice: This is the protocol Root account ({migPreview.memberIdLabel}). Updating it will also update on-chain rootAddress (contract owner remains unchanged).
+                </div>
+              )}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 16, fontSize: '0.82rem' }}>
+                <div>
+                  <div style={{ color: 'var(--muted)' }}>Member ID</div>
+                  <div style={{ fontWeight: 800, color: '#38bdf8' }}>{migPreview.memberIdLabel}</div>
+                </div>
+                <div style={{ gridColumn: 'span 2' }}>
+                  <div style={{ color: 'var(--muted)' }}>Current Wallet</div>
+                  <div style={{ fontFamily: 'monospace', fontWeight: 700, color: '#fff', wordBreak: 'break-all' }}>{migPreview.currentWallet}</div>
+                </div>
+                <div>
+                  <div style={{ color: 'var(--muted)' }}>Directs / Team (L/R)</div>
+                  <div style={{ fontWeight: 700, color: '#fff' }}>{migPreview.directCount} · ({migPreview.leftTeam}L / {migPreview.rightTeam}R)</div>
+                </div>
+                <div>
+                  <div style={{ color: 'var(--muted)' }}>Total Earned / 1-Leg</div>
+                  <div style={{ fontWeight: 700, color: '#4ade80' }}>${Number(migPreview.totalEarned).toFixed(2)} · {migPreview.singleLegEntries} entries</div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 12, alignItems: 'end' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--muted)', marginBottom: 6, fontWeight: 700 }}>
+                    New Unregistered Wallet Address
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="0x..."
+                    value={migNewWalletInput}
+                    onChange={(e) => setMigNewWalletInput(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '12px 14px',
+                      borderRadius: 12,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: '1px solid rgba(56,189,248,0.35)',
+                      color: '#fff',
+                      fontFamily: 'monospace',
+                      fontSize: '0.88rem',
+                    }}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={migSubmitting || loading}
+                  className="btn btn-primary"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '13px 22px', borderRadius: 12, fontWeight: 800 }}
+                >
+                  {migSubmitting ? 'Migrating...' : 'Migrate Wallet'}
+                  <ArrowRight size={16} />
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
 
         {/* CARD 5: EMERGENCY WITHDRAWAL (HIGH RISK CARD) */}
         <div
@@ -1652,7 +1706,7 @@ export function AdminControlsPage() {
             <button
               type="button"
               onClick={() => {
-                setEmToken(CONTRACT_ADDRESSES.USDT)
+                setEmToken(contractAddresses?.USDT || '')
                 setEmRecipient(treasuryWalletAddress || '0x067c2aa4C1576388F835C160E79Db88ebE02Ee92')
                 setEmAmount('174.8')
               }}

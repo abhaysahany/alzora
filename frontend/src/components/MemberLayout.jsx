@@ -36,6 +36,7 @@ export function MemberLayout({ children, pageTitle = 'Dashboard' }) {
   const {
     memberInfo,
     isMemberInfoFetched,
+    isMemberInfoError,
     isAdmin,
     isPendingOwner,
     acceptOwnership,
@@ -54,10 +55,10 @@ export function MemberLayout({ children, pageTitle = 'Dashboard' }) {
       return
     }
 
-    if (isMemberInfoFetched && !isRegistered) {
+    if (!isMemberInfoError && isMemberInfoFetched && !isRegistered) {
       navigate('/register', { replace: true })
     }
-  }, [isConnected, isMemberInfoFetched, isRegistered, navigate])
+  }, [isConnected, isMemberInfoError, isMemberInfoFetched, isRegistered, navigate])
 
   const handleDisconnect = () => {
     logout()
@@ -82,6 +83,30 @@ export function MemberLayout({ children, pageTitle = 'Dashboard' }) {
     } finally {
       setIsAcceptingOwnership(false)
     }
+  }
+
+  if (isConnected && isMemberInfoError) {
+    return (
+      <div className="login-page-container" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+        <BackgroundCanvas />
+        <div className="glass-card" style={{ padding: 32, maxWidth: 440, textAlign: 'center', borderRadius: 20 }}>
+          <div style={{ color: '#ff6b6b', fontSize: '1.1rem', fontWeight: 700, marginBottom: 10 }}>
+            Unable to Verify BSC Mainnet Account
+          </div>
+          <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: 20, lineHeight: 1.5 }}>
+            Network RPC could not load your on-chain registration status. Please ensure your wallet is on BNB Smart Chain Mainnet and retry.
+          </p>
+          <button
+            type="button"
+            onClick={() => refreshAll?.()}
+            className="btn btn-primary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 18px', borderRadius: 12, fontWeight: 700 }}
+          >
+            <RefreshCw size={16} /> Retry Verification
+          </button>
+        </div>
+      </div>
+    )
   }
 
   if (!isConnected || (isMemberInfoFetched && !isRegistered)) {

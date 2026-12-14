@@ -405,31 +405,27 @@ function buildDeterministicElzoraAnswer(question, docText, language = 'en') {
       const directEarn = (count * 10).toFixed(2)
       const lvl1Earn = (count * 0.4).toFixed(2)
       const balancedPairs = Math.floor(count / 2)
-      const pairEarn = (Math.min(balancedPairs, 50) * 2).toFixed(2)
+      const pairEarn = (Math.min(balancedPairs, 25) * 4).toFixed(2)
       const bonusNoteEn =
-        count >= 30
-          ? 'Unlocks **Champion Club Monthly Royalty (6% pool)** permanently and satisfies direct counts through **Milestone 27**.'
-          : count >= 3
-            ? '3+ directs in the same week unlocks that Sunday\'s **Weekly Performance Pool (6%)** equal share!'
-            : 'Balanced Left + Right directs unlock **1:1 Binary Matching ($2/pair)**.'
+        count >= 3
+          ? '3+ directs in the same week unlocks that Sunday\'s **Weekly Performance Pool (6%)** equal share!'
+          : 'Balanced Left + Right directs unlock **1:1 Binary Matching ($4/pair, 25 pairs/day cap)**.'
       const bonusNoteHi =
-        count >= 30
-          ? 'स्थायी **Champion Club मासिक रॉयल्टी (6% पूल)** अनलॉक होती है और सभी **27 माइलस्टोन** की डायरेक्ट शर्तें पूरी होती हैं।'
-          : count >= 3
-            ? 'एक ही सप्ताह में 3+ डायरेक्ट करने पर रविवार के **Weekly Performance Pool (6%)** में हिस्सा मिलता है!'
-            : '1 Left + 1 Right डायरेक्ट पूरा होते ही **1:1 बाइनरी मैचिंग ($2/पेयर)** शुरू हो जाती है।'
+        count >= 3
+          ? 'एक ही सप्ताह में 3+ डायरेक्ट करने पर रविवार के **Weekly Performance Pool (6%)** में हिस्सा मिलता है!'
+          : '1 Left + 1 Right डायरेक्ट पूरा होते ही **1:1 बाइनरी मैचिंग ($4/पेयर)** शुरू हो जाती है।'
 
       return isHindi
         ? `### ${count} डायरेक्ट रेफरल कमाई गणना ($50 पैकेज)\n• **डायरेक्ट कमीशन (20% = $10/सदस्य):** **$${directEarn} USDT** तुरंत वॉलेट में।\n• **लेवल 1 एफिलिएट ($0.40/सदस्य):** **$${lvl1Earn} USDT** अतिरिक्त।\n• **अनुमानित बाइनरी मैचिंग:** संतुलित Left/Right पर ~${balancedPairs} पेयर से **$${pairEarn} USDT**।\n• **पूल बोनस:** ${bonusNoteHi}`
         : `### ${count} Direct Referral Earning Estimate ($50 Package)\n• **Direct Commission (20% = $10/direct):** **$${directEarn} USDT** paid instantly.\n• **Level 1 Affiliate ($0.40/direct):** **$${lvl1Earn} USDT** additional.\n• **Estimated Binary Matching:** Balanced placement (~${balancedPairs} pairs) adds **$${pairEarn} USDT**.\n• **Pool Status:** ${bonusNoteEn}`
     }
     if (unit.startsWith('pair')) {
-      const cappedPairs = Math.min(count, 50)
-      const overflow = Math.max(0, count - 50)
-      const earn = (cappedPairs * 2).toFixed(2)
+      const cappedPairs = Math.min(count, 25)
+      const overflow = Math.max(0, count - 25)
+      const earn = (cappedPairs * 4).toFixed(2)
       return isHindi
-        ? `### ${count} बाइनरी पेयर गणना\n• **दर:** प्रति 1:1 पेयर **$2.00 USDT** (दैनिक सीमा: **50 पेयर = $100/दिन**)।\n• **आज का पेआउट:** ${cappedPairs} पेयर पर **$${earn} USDT** सीधे वॉलेट में।\n• **अतिरिक्त पेयर:** ${overflow > 0 ? `बचे हुए ${overflow} पेयर फ्लश नहीं होते — अगले दिन की मैचिंग के लिए कैरी फॉरवर्ड में सुरक्षित रहते हैं।` : '00:00 UTC पर दैनिक लिमिट रीसेट होती है।'}`
-        : `### ${count} Binary Pairs Calculation\n• **Payout Rate:** **$2.00 USDT** per 1:1 matched pair (Daily Cap: **50 pairs = $100/day**).\n• **Today's Instant Payout:** ${cappedPairs} pairs = **$${earn} USDT** directly to your BSC wallet.\n• **Carry-Forward:** ${overflow > 0 ? `The remaining ${overflow} excess pairs never flush — they remain stored on-chain for subsequent days.` : 'Daily cap counter resets at 00:00 UTC.'}`
+        ? `### ${count} बाइनरी पेयर गणना\n• **दर:** प्रति 1:1 पेयर **$4.00 USDT** (दैनिक सीमा: **25 पेयर = $100/दिन**)।\n• **आज का पेआउट:** ${cappedPairs} पेयर पर **$${earn} USDT** सीधे वॉलेट में।\n• **अतिरिक्त पेयर:** ${overflow > 0 ? `बचे हुए ${overflow} पेयर फ्लश नहीं होते — अगले दिन की मैचिंग के लिए कैरी फॉरवर्ड में सुरक्षित रहते हैं।` : '00:00 UTC पर दैनिक लिमिट रीसेट होती है।'}`
+        : `### ${count} Binary Pairs Calculation\n• **Payout Rate:** **$4.00 USDT** per 1:1 matched pair (Daily Cap: **25 pairs = $100/day**).\n• **Today's Instant Payout:** ${cappedPairs} pairs = **$${earn} USDT** directly to your BSC wallet.\n• **Carry-Forward:** ${overflow > 0 ? `The remaining ${overflow} excess pairs never flush — they remain stored on-chain for subsequent days.` : 'Daily cap counter resets at 00:00 UTC.'}`
     }
     if (unit.startsWith('cycle') || unit.startsWith('entry')) {
       const earn = (count * 25).toFixed(2)
@@ -451,8 +447,8 @@ ELZORA distributes rewards across **8 autonomous on-chain income streams** (7 fu
 • **1. Direct Referral Commission (20% = $10.00):** Instant **$10.00 USDT** paid for every personal referral.
 • **2. 20-Level Network Affiliate (14% = $7.00):** **$0.40/level** (L1–10) and **$0.30/level** (L11–20) across your sponsor upline.
 • **3. 8 Club Rank Matrices (24% = $12.00):** Cascading auto-upgrades from Starter (#1) to Legend (#8), up to **$9,874,567** net profit.
-• **4. 1:1 Binary Matching Pool (20% = $10.00):** **$2.00/pair**, capped at **50 pairs/day ($100/day)** with perpetual carry-forward.
-• **5. Champion Royalty Pool (6% = $3.00):** Monthly 30-day global pool shared equally among qualifying Champions.
+• **4. 1:1 Binary Matching Pool (26% = $13.00):** **$4.00/pair**, capped at **25 pairs/day ($100/day)** with perpetual carry-forward & Binary Reserve backing.
+• **5. Champion Pool (Closed):** Discontinued; historical payouts preserved and $3/reg redirected to Binary Reserve.
 • **6. Weekly Performance Pool (6% = $3.00):** Shared every Sunday among members with **3+ directs** during that week.
 • **7. 27 Lifetime Milestones (10% = $5.00):** Cumulative team rewards scaling from **$25 (M1)** up to **$21,000,000 (M27)**.
 • **8. $25 Single Leg Global Club (Separate Pool):** Independent **1-to-2 re-entry queue** paying **$25.00 USDT** + 1 free re-entry every cycle.`,
@@ -461,8 +457,8 @@ ELZORA स्मार्ट कॉन्ट्रैक्ट में कु�
 • **1. डायरेक्ट रेफरल कमीशन (20% = $10.00):** हर व्यक्तिगत रेफरल पर तुरंत **$10.00 USDT**।
 • **2. 20-लेवल एफिलिएट इनकम (14% = $7.00):** लेवल 1–10 पर **$0.40** और लेवल 11–20 पर **$0.30/लेवल**।
 • **3. 8 क्लब रैंक मैट्रिक्स (24% = $12.00):** Starter (#1) से Legend (#8) तक ऑटो-अपग्रेड, कुल नेट लाभ **$9,874,567 USDT**।
-• **4. 1:1 बाइनरी मैचिंग पूल (20% = $10.00):** प्रति पेयर **$2.00**, सीमा **50 पेयर/दिन ($100/दिन)** और पर्पेचुअल कैरी फॉरवर्ड।
-• **5. चैंपियन रॉयल्टी पूल (6% = $3.00):** 30-दिवसीय मासिक ग्लोबल पूल क्वालिफाइंग लीडर्स के लिए।
+• **4. 1:1 बाइनरी मैचिंग पूल (26% = $13.00):** प्रति पेयर **$4.00**, सीमा **25 पेयर/दिन ($100/दिन)** और पर्पेचुअल कैरी फॉरवर्ड।
+• **5. चैंपियन पूल (बंद):** पुराना कमाया गया रिकॉर्ड सुरक्षित; इसका $3 अब Binary Reserve में जाता है।
 • **6. साप्ताहिक परफॉर्मेंस पूल (6% = $3.00):** किसी एक सप्ताह में **3+ डायरेक्ट** करने वालों के लिए हर रविवार।
 • **7. 27 लाइफटाइम माइलस्टोन (10% = $5.00):** टीम वॉल्यूम पर **$25 (M1)** से **$21,000,000 (M27)** तक इनाम।
 • **8. $25 सिंगल लेग ग्लोबल क्लब (अलग पूल):** **1-इन-2 री-एंट्री क्यू** — हर साइकिल पर **$25.00 USDT** + 1 फ्री री-एंट्री।`,
@@ -476,13 +472,13 @@ ELZORA स्मार्ट कॉन्ट्रैक्ट में कु�
       en: `### ELZORA Complete A-to-Z Business Plan Overview
 ELZORA is an **autonomous 100% non-custodial** Binary Matrix, 8-Rank Club & Global Club protocol deployed on **BNB Smart Chain (BSC)**.
 • **Activation Cost:** One-time **$50 USDT (BEP-20)** + ~$0.10 BNB gas (zero monthly renewals).
-• **$50 IN = $50 OUT Split:** Direct **20% ($10)**, 20-Level Affiliate **14% ($7)**, 8 Club Matrices **24% ($12)**, Binary Matching **20% ($10)**, Champion Pool **6% ($3)**, Weekly Pool **6% ($3)**, 27 Milestones **10% ($5)**.
+• **$50 IN = $50 OUT Split:** Direct **20% ($10)**, 20-Level Affiliate **14% ($7)**, 8 Club Matrices **24% ($12)**, Binary Matching **26% ($13)**, Weekly Pool **6% ($3)**, 27 Milestones **10% ($5)**.
 • **Global Club ($25):** Separate **1-to-2 re-entry queue** ($25 instant profit + 1 free re-entry per cycle), auto-activated at Milestone 1 if not yet joined.
 • **Instant Wallet Payouts:** Zero pending locks or manual withdrawal requests — every earned reward settles straight to your BSC wallet.`,
       hi: `### ELZORA सम्पूर्ण A-to-Z बिज़नेस प्लान परिचय
 ELZORA **BNB स्मार्ट चेन (BSC)** पर आधारित **100% नॉन-कस्टोडियल** और ऑटोमैटिक बिज़नेस प्लान प्रोटोकॉल है।
 • **एक्टिवेशन फीस:** केवल एक बार **$50 USDT (BEP-20)** + ~$0.10 BNB गैस (कोई मासिक रिन्यूअल फीस नहीं)।
-• **100% ऑन-चेन वितरण ($50 IN = $50 OUT):** डायरेक्ट **20% ($10)**, 20-लेवल एफिलिएट **14% ($7)**, 8 क्लब मैट्रिक्स **24% ($12)**, बाइनरी मैचिंग **20% ($10)**, चैंपियन पूल **6% ($3)**, साप्ताहिक पूल **6% ($3)**, 27 माइलस्टोन **10% ($5)**।
+• **100% ऑन-चेन वितरण ($50 IN = $50 OUT):** डायरेक्ट **20% ($10)**, 20-लेवल एफिलिएट **14% ($7)**, 8 क्लब मैट्रिक्स **24% ($12)**, बाइनरी मैचिंग **26% ($13)**, साप्ताहिक पूल **6% ($3)**, 27 माइलस्टोन **10% ($5)**।
 • **ग्लोबल क्लब ($25):** अलग से **1-इन-2 ऑटो री-एंट्री क्यू** ($25 प्रॉफिट + 1 फ्री री-एंट्री हर साइकिल)।
 • **सीधे वॉलेट में पेआउट:** कोई विथड्रॉल बटन या होल्ड नहीं — हर कमाई तुरंत आपके वॉलेट में जाती है।`,
     },
@@ -511,17 +507,15 @@ Every **$50.00 USDT** activation splits **100% ($50 IN = $50 OUT)** across 7 cor
 • **Direct Referral (20%):** **$10.00** instant to Sponsor wallet.
 • **20-Level Affiliate (14%):** **$7.00** ($0.40 for L1–10, $0.30 for L11–20).
 • **8 Club Matrices (24%):** **$12.00** backing Starter–Legend auto-upgrades.
-• **1:1 Binary Matching (20%):** **$10.00** ($2.00/pair, 50 pairs/day cap).
-• **Champion Royalty Pool (6%):** **$3.00** (monthly 30-day global pool).
+• **1:1 Binary Matching (26%):** **$13.00** ($4.00/pair, 25 pairs/day cap + Missed Income Reserve).
 • **Weekly Performance Pool (6%):** **$3.00** (Sunday–Saturday pool).
 • **27 Lifetime Milestones (10%):** **$5.00** ($25 to $21,000,000 rewards).`,
       hi: `### $50 USDT पैकेज वितरण फ्लो
-हर **$50.00 USDT** जॉइनिंग का पूरा **100%** इन 7 मुख्य इनकम पूल्स में बंटता है:
+हर **$50.00 USDT** जॉइनिंग का पूरा **100%** इन मुख्य इनकम पूल्स में बंटता है:
 • **डायरेक्ट रेफरल (20%):** **$10.00** तुरंत स्पॉन्सर वॉलेट में।
 • **20-लेवल एफिलिएट (14%):** **$7.00** (L1–10 पर $0.40, L11–20 पर $0.30)।
 • **8 क्लब मैट्रिक्स (24%):** **$12.00** Starter से Legend ऑटो-अपग्रेड हेतु।
-• **1:1 बाइनरी मैचिंग (20%):** **$10.00** ($2/पेयर, 50 पेयर/दिन कैप)।
-• **चैंपियन रॉयल्टी पूल (6%):** **$3.00** मासिक ग्लोबल पूल।
+• **1:1 बाइनरी मैचिंग (26%):** **$13.00** ($4/पेयर, 25 पेयर/दिन कैप + Binary Reserve)।
 • **साप्ताहिक पूल (6%):** **$3.00** हर रविवार वितरित पूल।
 • **27 लाइफटाइम माइलस्टोन (10%):** **$5.00** ($25 से $21,000,000 तक रिवॉर्ड)।`,
     },
@@ -556,8 +550,8 @@ Your **Sponsor** and **Binary Placement** serve distinct roles in your ELZORA pl
     },
     {
       keys: ['binary', 'matching', 'pair', 'cap', 'capping', 'carry', 'flush', 'power leg', 'weak leg', 'utc', 'reset', 'बाइनरी', 'मैचिंग', 'पेयर', 'कैप'],
-      en: `### 1:1 Binary Matching Pool (20% = $10.00 Reserve)\n• **Pair Payout:** **$2.00 USDT** per 1:1 matched Left & Right member across infinite binary depth.\n• **Qualification Condition:** You MUST personally sponsor at least **1 active Left direct** AND **1 active Right direct** (spillover builds team volume, NOT direct qualification).\n• **Daily Cap & Reset:** Maximum **50 pairs/day ($100.00/day = $3,000/month)**; daily counter resets at **00:00 UTC**.\n• **Perpetual Carry-Forward:** Unmatched power-leg volume — and excess pairs above 50/day — **never flush or expire** at midnight.\n• **Treasury Diversion Warning:** Pairs matched *before* you have 1L + 1R directs divert to Treasury, so qualify 1L + 1R early!`,
-      hi: `### 1:1 बाइनरी मैचिंग पूल (20% = $10.00)\n• **पेआउट दर:** हर 1:1 Left-Right पेयर पर **$2.00 USDT** तुरंत वॉलेट में।\n• **अनिवार्य योग्यता:** कम से कम **1 Left डायरेक्ट** और **1 Right डायरेक्ट** खुद स्पॉन्सर करना जरूरी है (स्पिलओवर से सिर्फ वॉल्यूम बढ़ता है, डायरेक्ट योग्यता नहीं)।\n• **दैनिक कैप व रीसेट:** प्रतिदिन अधिकतम **50 पेयर ($100/दिन)**, जो रोज **00:00 UTC** पर रीसेट होता है।\n• **कैरी फॉरवर्ड (No Flush):** पावर लेग का बचा हुआ वॉल्यूम कभी फ्लश नहीं होता — हमेशा अगले मैचिंग के लिए सुरक्षित रहता है।`,
+      en: `### 1:1 Binary Matching Pool (26% = $13.00 Reserve)\n• **Pair Payout:** **$4.00 USDT** per 1:1 matched Left & Right member across infinite binary depth.\n• **Qualification Condition:** You MUST personally sponsor at least **1 active Left direct** AND **1 active Right direct** (spillover builds team volume, NOT direct qualification).\n• **Daily Cap & Reset:** Maximum **25 pairs/day ($100.00/day = $3,000/month)**; daily counter resets at **00:00 UTC**.\n• **Perpetual Carry-Forward:** Unmatched power-leg volume — and excess pairs above 25/day — **never flush or expire** at midnight.\n• **Binary Reserve Backing:** Pairs matched *before* you have 1L + 1R directs stay in the on-contract Binary Reserve to sustain matching payouts!`,
+      hi: `### 1:1 बाइनरी मैचिंग पूल (26% = $13.00)\n• **पेआउट दर:** हर 1:1 Left-Right पेयर पर **$4.00 USDT** तुरंत वॉलेट में।\n• **अनिवार्य योग्यता:** कम से कम **1 Left डायरेक्ट** और **1 Right डायरेक्ट** खुद स्पॉन्सर करना जरूरी है (स्पिलओवर से सिर्फ वॉल्यूम बढ़ता है, डायरेक्ट योग्यता नहीं)।\n• **दैनिक कैप व रीसेट:** प्रतिदिन अधिकतम **25 पेयर ($100/दिन)**, जो रोज **00:00 UTC** पर रीसेट होता है।\n• **कैरी फॉरवर्ड (No Flush):** पावर लेग का बचा हुआ वॉल्यूम कभी फ्लश नहीं होता — हमेशा अगले मैचिंग के लिए सुरक्षित रहता है।`,
     },
     {
       keys: ['single', 'leg', 'global', 'reentry', 're-entry', '25', 'queue', 'सिंगल', 'लेग', 'ग्लोबल'],
@@ -592,25 +586,22 @@ The Global Club operates as a global **First-In-First-Out 1-to-2 re-entry queue*
       en: `### Business Plan Protection & Non-Custodial Flow
 ELZORA's business plan flow is designed around **instant member payouts and clear earning rules**:
 • **Instant Wallet Payouts:** Earned Direct, Affiliate, Club, Binary, Milestone, and Global Club commissions settle **straight to your wallet** with no manual withdrawal hold.
-• **No Volume Flush:** Excess Left/Right binary volume and pairs above the daily **50 pairs/day ($100/day)** cap carry forward perpetually without expiring.
+• **No Volume Flush:** Excess Left/Right binary volume and pairs above the daily **25 pairs/day ($100/day)** cap carry forward perpetually without expiring.
 • **Safe-Wait Milestones:** Unmet direct counts on Lifetime Milestones wait safely until completed without ever expiring.`,
       hi: `### बिज़नेस प्लान सुरक्षा और नॉन-कस्टोडियल नियम
 ELZORA बिज़नेस प्लान **तुरंत वॉलेट पेआउट और पारदर्शी नियमों** पर काम करता है:
 • **तुरंत पेआउट:** आपकी अर्जित कमाई होल्ड नहीं होती — तुरंत सीधे आपके वॉलेट में आती है (कोई विथड्रॉल रिक्वेस्ट नहीं)।
-• **कोई फ्लशिंग नहीं:** बाइनरी का बचा हुआ वॉल्यूम और **50 पेयर/दिन** के ऊपर के पेयर कभी एक्सपायर नहीं होते।
+• **कोई फ्लशिंग नहीं:** बाइनरी का बचा हुआ वॉल्यूम और **25 पेयर/दिन** के ऊपर के पेयर कभी एक्सपायर नहीं होते।
 • **सुरक्षित माइलस्टोन:** डायरेक्ट कम होने पर माइलस्टोन रिवॉर्ड रद्द नहीं होता — डायरेक्ट पूरा होने तक सुरक्षित रहता है।`,
     },
     {
-      keys: ['champion', 'royalty', 'weekly', 'sunday', 'saturday', 'monthly', 'pool', '30 direct', 'चैंपियन', 'रॉयल्टी', 'साप्ताहिक'],
-      en: `### Champion Royalty (6%) & Weekly Performance Pool (6%)
-Together, **12% ($6.00)** of every $50 activation funds recurring global leadership reward pools:
-• **Champion Royalty (6% = $3.00):** **30-day monthly pool** shared equally among permanent Champions (**30 direct referrals** standard).
-• **Weekly Performance Pool (6% = $3.00):** Accumulates **Sunday 00:00 UTC – Saturday 23:59:59 UTC**; sponsoring **3 directs in that week** earns an equal Sunday payout.
-• **Pool Qualification Rule:** Qualified members receive automatic wallet distribution; epochs with 0 qualifiers route to the Treasury reserve.`,
-      hi: `### चैंपियन रॉयल्टी (6%) और साप्ताहिक परफॉर्मेंस पूल (6%)
-हर $50 जॉइनिंग का कुल **12% ($6.00)** इन दो ग्लोबल लीडरशिप पूल्स में जाता है:
-• **चैंपियन रॉयल्टी (6% = $3.00):** **30-दिन मासिक पूल**, **30 डायरेक्ट** करने वाले स्थायी लीडर्स में बराबर बंटता है।
-• **साप्ताहिक परफॉर्मेंस पूल (6% = $3.00):** **रविवार 00:00 UTC से शनिवार 23:59 UTC** तक एकत्र होकर, उस सप्ताह **3 डायरेक्ट** करने वालों में हर रविवार बराबर बंटता है।`,
+      keys: ['weekly', 'sunday', 'saturday', 'pool', 'साप्ताहिक'],
+      en: `### Weekly Performance Pool (6% = $3.00) & Closed Champion Pool
+• **Weekly Performance Pool (6% = $3.00):** Accumulates **Sunday 00:00 UTC – Saturday 23:59:59 UTC**; sponsoring **3 directs in that week** earns an equal Sunday payout. Epochs with 0 qualifiers route to the on-contract Binary Reserve.
+• **Champion Pool Status:** The Champion Monthly Pool has been discontinued and its $3/activation allocation now permanently backs $4/pair Binary Matching (past Champion earnings remain visible in member history).`,
+      hi: `### साप्ताहिक परफॉर्मेंस पूल (6% = $3.00)
+• **साप्ताहिक परफॉर्मेंस पूल (6% = $3.00):** **रविवार 00:00 UTC से शनिवार 23:59 UTC** तक एकत्र होकर, उस सप्ताह **3 डायरेक्ट** करने वालों में हर रविवार बराबर बंटता है।
+• **चैंपियन पूल (बंद):** चैंपियन पूल अब बंद हो चुका है और इसके $3 अब $4/पेयर बाइनरी मैचिंग रिजर्व में जुड़ते हैं।`,
     },
     {
       keys: ['direct', 'level', 'affiliate', '20', 'upline', 'डायरेक्ट', 'लेवल', 'एफिलिएट'],
@@ -626,17 +617,17 @@ Together, **12% ($6.00)** of every $50 activation funds recurring global leaders
       keys: ['break even', 'breakeven', 'recover', 'recovery', 'example', 'scenario', 'how much earn', 'how much can i earn', 'how much profit', 'max earn', 'maximum', 'earning potential', 'kitna kama', 'kama sakte', 'paisa wapas', 'return'],
       en: `### Break-Even Math & Real Earning Scenarios
 Here is the verified recovery and earning potential from a **$50.00 USDT** package:
-• **2 Balanced Directs (1L + 1R):** $20 Direct + $0.80 L1 Affiliate + $2 Binary Pair + $10 Starter Rank Net = **$32.80 USDT** (65.6% instant recovery).
-• **3 Directs in 1 Week:** **$43.20 USDT** instant + equal share in Sunday's **Weekly Performance Pool (6%)**.
-• **5 Directs (100% Break-Even):** **$50.00** Direct Commission alone recovers 100% cost, plus Affiliates ($2), Binary Pairs ($4+), and Club progress.
-• **5 Left / 5 Right Team:** Unlocks **Lifetime Milestone 1 ($25 / Free Global Club)** + **5 Binary Pairs ($10)** + Club/Affiliate income.
-• **Maximum Earning Caps:** Binary **$100/day** (50 pairs), Club Matrix net **$9,874,567**, 27 Milestones **$123,098,800**, plus uncapped Directs & Global Club cycles.`,
+• **2 Balanced Directs (1L + 1R):** $20 Direct + $0.80 L1 Affiliate + $4 Binary Pair + $10 Starter Rank Net = **$34.80 USDT** (69.6% instant recovery).
+• **3 Directs in 1 Week:** **$45.20 USDT** instant + equal share in Sunday's **Weekly Performance Pool (6%)**.
+• **5 Directs (100% Break-Even):** **$50.00** Direct Commission alone recovers 100% cost, plus Affiliates ($2), Binary Pairs ($8+), and Club progress.
+• **5 Left / 5 Right Team:** Unlocks **Lifetime Milestone 1 ($25 / Free Global Club)** + **5 Binary Pairs ($20)** + Club/Affiliate income.
+• **Maximum Earning Caps:** Binary **$100/day** (25 pairs), Club Matrix net **$9,874,567**, 27 Milestones **$123,098,800**, plus uncapped Directs & Global Club cycles.`,
       hi: `### ब्रेक-ईवन गणित और वास्तविक कमाई के उदाहरण
 **$50.00 USDT** पैकेज पर आपकी वास्तविक रिकवरी और कमाई इस प्रकार होती है:
-• **2 डायरेक्ट (1 Left + 1 Right):** $20 डायरेक्ट + $0.80 एफिलिएट + $2 बाइनरी पेयर + $10 Starter क्लब = **$32.80 USDT** तुरंत वापसी (65.6% रिकवरी)।
-• **1 सप्ताह में 3 डायरेक्ट:** **$43.20 USDT** तुरंत + रविवार के **Weekly Performance Pool (6%)** में हिस्सा!
+• **2 डायरेक्ट (1 Left + 1 Right):** $20 डायरेक्ट + $0.80 एफिलिएट + $4 बाइनरी पेयर + $10 Starter क्लब = **$34.80 USDT** तुरंत वापसी (69.6% रिकवरी)।
+• **1 सप्ताह में 3 डायरेक्ट:** **$45.20 USDT** तुरंत + रविवार के **Weekly Performance Pool (6%)** में हिस्सा!
 • **5 डायरेक्ट (100% ब्रेक-ईवन):** केवल डायरेक्ट से ही **$50.00** (पूरा निवेश वापस) + एफिलिएट, बाइनरी और क्लब लाभ अतिरिक्त।
-• **अधिकतम क्षमता:** बाइनरी **$100/दिन**, 8 क्लब कुल **$9,874,567**, 27 माइलस्टोन कुल **$123,098,800**, तथा असीमित डायरेक्ट व ग्लोबल क्लब साइकिल।`,
+• **अधिकतम क्षमता:** बाइनरी **$100/दिन** (25 पेयर), 8 क्लब कुल **$9,874,567**, 27 माइलस्टोन कुल **$123,098,800**, तथा असीमित डायरेक्ट व ग्लोबल क्लब साइकिल।`,
     },
     {
       keys: ['dashboard', 'tree', 'team', 'history', 'lookup', 'referral link', 'page', 'pages', 'modules', 'features', 'voice ai', 'kore'],

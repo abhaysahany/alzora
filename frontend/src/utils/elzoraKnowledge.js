@@ -22,8 +22,8 @@ Custody Model: 100% Non-Custodial — Instant Peer-to-Wallet Payouts with Zero W
   1. Direct Referral Commission: 20% = $10.00 (Instant on registration)
   2. 20-Level Network Affiliate: 14% = $7.00 (Instant across 20 sponsor generations)
   3. 8 Cascading Club Rank Matrices: 24% = $12.00 (Auto-upgraded ranks Starter to Legend)
-  4. 1:1 Binary Matching Pool: 20% = $10.00 ($2.00/pair, 50 pairs/day cap, perpetual carry-forward)
-  5. Champion Club Royalty Pool: 6% = $3.00 (Monthly 30-day leadership pool)
+  4. 1:1 Binary Matching Pool: 26% = $13.00 ($4.00/pair, 25 pairs/day cap = $100/day, perpetual carry-forward, backed by Binary Reserve)
+  5. Champion Club Pool: Discontinued / Closed (past payouts archived; $3.00/reg redirected permanently to Binary Reserve)
   6. Weekly Performance Pool: 6% = $3.00 (Weekly Sun-Sat pool paid every Sunday)
   7. 27 Lifetime Milestone Rewards: 10% = $5.00 ($25 up to $21,000,000 cumulative)
   8. Single Leg / Global Club: $25.00 autonomous 1-to-2 re-entry queue ($25 profit + 1 auto re-entry per cycle).
@@ -31,7 +31,7 @@ Custody Model: 100% Non-Custodial — Instant Peer-to-Wallet Payouts with Zero W
 ## 2. Step-by-Step Joining Process, Wallet Setup & Auto-Spillover Rules
 - Prerequisites: Any Web3 BSC wallet (MetaMask, Trust Wallet, SafePal, TokenPocket) holding $50 USDT (BEP-20) + ~$0.10 BNB for network gas (+ $25 USDT optional for immediate manual Global Club entry).
 - Two-Step Registration (/register): Step 1 Approve $50 USDT spending limit -> Step 2 Confirm activation under your Sponsor with Left or Right team placement.
-- Sponsor vs Binary Parent: Your Sponsor is your personal referrer (receives $10 Direct, Level 1 Affiliate, Champion/Weekly direct credit, and Club Sponsor Bonuses). Your Binary Parent is the direct node above you in the binary placement tree.
+- Sponsor vs Binary Parent: Your Sponsor is your personal referrer (receives $10 Direct, Level 1 Affiliate, Weekly direct credit, and Club Sponsor Bonuses). Your Binary Parent is the direct node above you in the binary placement tree.
 - Auto-Spillover Placement: If a Sponsor's chosen Left or Right spot is already occupied, the system traverses down that leg up to 30 levels automatically to place the new member into the nearest vacant leaf position.
 - Immutable Lineage & Fair-Play Rules: Once confirmed, Sponsor, Binary Parent, and Left/Right position are permanent. Self-sponsorship, duplicate registrations, inactive sponsors, and circular referral loops are automatically prevented.
 
@@ -56,20 +56,18 @@ Custody Model: 100% Non-Custodial — Instant Peer-to-Wallet Payouts with Zero W
    - Rank #8 Legend: 256 team -> $7,680,000 Gross -> Re-top Up Cycle ($0 deducted) | $0 Sponsor | $7,680,000 Net Profit.
    - Total Cumulative Net Profit across all 8 Clubs: $9,874,567 USDT | Total Sponsor Bonuses (Ranks 3-7): $12,649 USDT.
    - Cascading Progression: Completing a rank sends Net Profit to you, Sponsor Bonus to your Sponsor, and +1 progress credit to your upline in the next rank.
-4. 1:1 Binary Matching Pool (20% = $10.00):
-   - Matches 1 Left carry volume with 1 Right carry volume across infinite binary depth at $2.00 USDT per pair.
+4. 1:1 Binary Matching Pool (26% = $13.00):
+   - Matches 1 Left carry volume with 1 Right carry volume across infinite binary depth at $4.00 USDT per pair.
    - Qualification: Must personally sponsor at least 1 active Left direct AND 1 active Right direct (spillover creates volume, NOT direct qualification).
-   - Daily Cap: 50 pairs/day = $100.00 USDT/day maximum ($3,000/month pace), resetting daily at 00:00:00 UTC.
-   - Perpetual Carry-Forward: Unmatched power-leg volume and pairs beyond 50/day never flush at midnight.
-   - Unqualified Pairs Rule: Pairs matched before 1L + 1R directs are completed divert to the Treasury Reserve.
-5. Champion Club Royalty Pool (6% = $3.00):
-   - Accumulates $3.00 per registration into a monthly 30-day leadership royalty pool.
-   - Qualification: 30 direct active referrals (permanent lifetime membership once qualified).
-   - Distribution: Month-end snapshot computes an equal share (pool / total qualified members) and pays directly to wallets; if 0 qualify, it diverts to the Treasury Reserve.
+   - Daily Cap: 25 pairs/day = $100.00 USDT/day maximum ($3,000/month pace), resetting daily at 00:00:00 UTC.
+   - Perpetual Carry-Forward: Unmatched power-leg volume and pairs beyond 25/day never flush at midnight.
+   - Unqualified Pairs Rule: Pairs matched before 1L + 1R directs are completed divert to the in-contract Binary Reserve to support future matching payouts.
+5. Champion Club Pool (Closed / Historical):
+   - Discontinued in favor of higher $4/pair Binary Matching. Historical payouts remain visible in user ledgers, and the 6% ($3.00/reg) allocation now funds Binary Matching.
 6. Weekly Performance Pool (6% = $3.00):
    - Accumulates $3.00 per registration from Sunday 00:00:00 UTC to Saturday 23:59:59 UTC (7-day epoch).
    - Qualification: Sponsor at least 3 direct active referrals within that single week (resets every Sunday).
-   - Distribution: Every Sunday morning, the pool divides equally across that week's qualifiers directly to wallets; if 0 qualify, it diverts to the Treasury Reserve.
+   - Distribution: Every Sunday morning, the pool divides equally across that week's qualifiers directly to wallets; if 0 qualify, it diverts to the Binary Reserve.
 7. 27 Lifetime Milestone Rewards (10% = $5.00):
    - Cumulative, sequential, non-expiring dual-team rewards scaling from $25 to $21,000,000 (Grand Total across all 27 tiers: $123,098,800 USDT).
    - Direct Sponsorship Tiers: M1-M5 require 1 direct; M6-M10 require 2 directs; M11-M15 require 3 directs; M16-M20 require 4 directs; M21-M24 require 5 directs; M25-M27 require 6 directs.
@@ -87,13 +85,12 @@ Custody Model: 100% Non-Custodial — Instant Peer-to-Wallet Payouts with Zero W
    - 1-to-2 Chronological FIFO Loop: Whenever 2 new global entries join behind the queue head, the head completes: $25.00 USDT pays instantly to the member's wallet + 1 automatic re-entry joins the tail of the queue for infinite cycling.
 
 ## 4. Practical Earning Examples & Break-Even Math
-- 2 Balanced Directs (1L + 1R): $20 Direct + $0.80 L1 Affiliate + $2 Binary Pair + $10 Starter Rank Net = $32.80 USDT instant return (65.6% recovered).
-- 3 Directs in 1 Week: $30 Direct + $1.20 Affiliate + $2 Binary + $10 Starter = $43.20 USDT + Weekly Performance Pool share on Sunday!
-- 5 Directs (Break-Even): $50.00 Direct Commission alone = 100% fee recovery + Affiliate ($2) + Binary ($4+) + Club Rank profit.
-- 30 Directs: $300 Direct + $12 L1 Affiliate + Binary Pairs + Lifetime Champion Club Royalty (6% monthly) + Milestone direct requirements unlocked through M27.
+- 2 Balanced Directs (1L + 1R): $20 Direct + $0.80 L1 Affiliate + $4 Binary Pair + $10 Starter Rank Net = $34.80 USDT instant return (69.6% recovered).
+- 3 Directs in 1 Week: $30 Direct + $1.20 Affiliate + $4 Binary + $10 Starter = $45.20 USDT + Weekly Performance Pool share on Sunday!
+- 5 Directs (Break-Even): $50.00 Direct Commission alone = 100% fee recovery + Affiliate ($2) + Binary ($8+) + Club Rank profit.
 
-## 5. Treasury Allocation Rules
-Funds route to the Treasury Reserve only in 4 exact business plan flow cases: (1) Missing or inactive upline slots in the 20-Level Affiliate chain; (2) Binary pairs matched before 1L + 1R directs are complete; (3) Inactive sponsor on Club Rank 3-7 sponsor bonus; (4) Monthly Champion or Weekly epoch closing with 0 qualifiers. Unmet direct counts on Lifetime Milestones wait safely and do NOT divert to Treasury.
+## 5. Binary Reserve Allocation Rules
+All missed income routes into the on-contract Binary Reserve to sustain $4/pair Binary Matching payouts: (1) Missing or inactive upline slots in the 20-Level Affiliate chain; (2) Binary pairs matched before 1L + 1R directs are complete; (3) Inactive sponsor on Club Rank 3-7 sponsor bonus; (4) Weekly epoch closing with 0 qualifiers. Unmet direct counts on Lifetime Milestones wait safely and do NOT divert.
 
 ## 6. Non-Custodial Protection & Ecosystem Modules
 - Member Protection: Non-custodial wallet-to-wallet settlement ensures zero central custody, no withdrawal holds, no volume flush, and no expiry on Lifetime Milestones.

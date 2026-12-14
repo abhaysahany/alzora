@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { AdminLayout } from '../../components/AdminLayout'
+import { CascadingClubMatrixView } from '../../components/CascadingClubMatrixView'
 import { useWalletAuth } from '../../hooks/useWalletAuth'
 import { useAdminMembers } from '../../hooks/useAdminMembers'
 import { useChainId } from 'wagmi'
@@ -819,17 +820,17 @@ export function AdminUserLookupPage() {
                 </div>
 
                 <div style={{ padding: 14, borderRadius: 12, background: 'rgba(255, 255, 255, 0.04)', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
-                  <div style={{ color: '#94a3b8', fontSize: '0.75rem', fontWeight: 700 }}>4. Binary Matching ($2 / Pair)</div>
+                  <div style={{ color: '#94a3b8', fontSize: '0.75rem', fontWeight: 700 }}>4. Binary Matching ($4 / Pair)</div>
                   <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#c084fc', marginTop: 4 }}>
                     ${dashboard.incomeBreakdown.matchingIncome.toFixed(2)} USDT
                   </div>
                   <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: 2 }}>
-                    {(dashboard.incomeBreakdown.matchingIncome / 2).toFixed(0)} Pairs Matched (Today: {dashboard.todayMatchingPairs})
+                    Today: {dashboard.todayMatchingPairs} / 25 Pairs Matched
                   </div>
                 </div>
 
                 <div style={{ padding: 14, borderRadius: 12, background: 'rgba(255, 255, 255, 0.04)', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
-                  <div style={{ color: '#94a3b8', fontSize: '0.75rem', fontWeight: 700 }}>5. Champion Club Pool (6% = $3)</div>
+                  <div style={{ color: '#94a3b8', fontSize: '0.75rem', fontWeight: 700 }}>5. Champion Club (Previous / Closed)</div>
                   <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#f472b6', marginTop: 4 }}>
                     ${dashboard.incomeBreakdown.championIncome.toFixed(2)} USDT
                   </div>
@@ -939,6 +940,13 @@ export function AdminUserLookupPage() {
                 </div>
               </div>
             </div>
+
+            {/* 8-RANK GLOBAL POOL MATRIX & GENEALOGY */}
+            <CascadingClubMatrixView
+              targetAddress={dashboard.address}
+              isAdmin={true}
+              title="8-Rank Global Pool Matrix & Genealogy (Admin Audit)"
+            />
 
             {/* DIRECT REFERRALS DOSSIER TABLE */}
             <div className="glass-card" style={{ padding: 24, borderRadius: 24, background: 'rgba(11, 15, 36, 0.85)' }}>
